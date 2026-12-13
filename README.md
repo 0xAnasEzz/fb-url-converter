@@ -8,7 +8,7 @@
   <strong>Turn modern Facebook links into their legacy, numeric form</strong>
   <br>
   <a href="https://0xanasezz.github.io/fb-url-converter/"><img src="https://img.shields.io/badge/Live-GitHub%20Pages-1877F2.svg?logo=github&logoColor=white" alt="Live on GitHub Pages"></a>
-  <a href="fb-url-converter.html"><img src="https://img.shields.io/badge/Stack-Single%20HTML%20file-E34F26.svg?logo=html5&logoColor=white" alt="Single HTML file"></a>
+  <a href="index.html"><img src="https://img.shields.io/badge/Stack-Single%20HTML%20file-E34F26.svg?logo=html5&logoColor=white" alt="Single HTML file"></a>
   <a href="#requirements"><img src="https://img.shields.io/badge/Platform-Windows%20%7C%20Android%20%7C%20any%20browser-blue.svg" alt="Platform"></a>
 </p>
 
@@ -100,4 +100,4 @@ Free public relays come and go. For reliability, deploy the small Cloudflare Wor
 
 ## Self-Hosting
 
-Everything lives in [`fb-url-converter.html`](fb-url-converter.html); `index.html` just redirects to it (keeping any `?url=`). Host the folder on any static server, or open the HTML file directly from disk.
+Everything lives in a single file, [`index.html`](index.html). Host it on any static server, or open it directly from disk.
