@@ -1,0 +1,9 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  // Must match the Worker's name in the Cloudflare dashboard.
+  "name": "fb-relay",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-14",
+  "workers_dev": true,
+  "observability": { "enabled": true }
+}

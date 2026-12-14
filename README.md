@@ -89,7 +89,43 @@ A lookup can take 10–20 seconds. If one fails, the result card shows **Open on
 
 ## Using Your Own Relay
 
-Free public relays come and go. For reliability, deploy the small Cloudflare Worker whose code is shown in the page under **Settings**, then paste its URL there and press **Save**. It only relays Facebook `plugins/` pages and is tried before the public relays. The setting is stored in your browser.
+Free public relays come and go. For reliability, run your own relay: a tiny Cloudflare Worker that lives in [`relay/`](relay/) and only forwards Facebook `plugins/` pages, so it can't be abused as an open proxy. Once its URL is saved under **Settings** in the page, it is tried before the public relays. The setting is stored in your browser.
+
+```
+relay/
+├── src/index.js      # the Worker
+└── wrangler.jsonc    # Worker name (fb-relay), entry point, compatibility date
+```
+
+### Deploy with automatic updates (Cloudflare Workers Builds)
+
+Cloudflare builds and deploys the Worker from this repo on every push to `master`.
+
+1. Sign in at [dash.cloudflare.com](https://dash.cloudflare.com) (the free plan is enough).
+2. Go to **Workers & Pages** → **Create** → **Import a repository** (on older dashboards: **Create** → **Workers** tab → **Connect to Git**).
+   - Already created `fb-relay` by hand? Open it instead and use **Settings** → **Build** → **Connect**.
+3. Authorize the **Cloudflare Workers and Pages** GitHub app for this repository only, then select it.
+4. Configure the build:
+
+   | Setting | Value |
+   |---|---|
+   | Project / Worker name | `fb-relay` (must match `name` in `wrangler.jsonc`) |
+   | Production branch | `master` |
+   | Root directory / Path | `relay` |
+   | Build command | *(leave empty)* |
+   | Deploy command | `npx wrangler deploy` |
+   | Build watch paths (optional) | include `relay/*`, so page-only changes don't redeploy the relay |
+
+5. Click **Save and Deploy**. The first build takes about a minute; later pushes that touch `relay/` deploy automatically.
+6. Copy the Worker URL (e.g. `https://fb-relay.<subdomain>.workers.dev`) and check it: `…/?url=https://example.com` should answer **forbidden**.
+   A brand-new `workers.dev` subdomain can reject HTTPS (`SSL_ERROR_NO_CYPHER_OVERLAP`) for a few minutes until its certificate is issued.
+7. In the converter, open **Settings**, paste the URL and press **Save**.
+
+Build logs are under the Worker's **Deployments** tab; live request logs under **Observability**.
+
+### Deploy from your computer instead
+
+With Node.js installed: `cd relay`, then `npx wrangler login` and `npx wrangler deploy`.
 
 ## Limitations
 
