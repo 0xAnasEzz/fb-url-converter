@@ -109,7 +109,7 @@ Cloudflare builds and deploys the Worker from this repo on every push to `master
 
    | Setting | Value |
    |---|---|
-   | Project / Worker name | `fb-relay` (must match `name` in `wrangler.jsonc`) |
+   | Project / Worker name | `fb-relay` (must match `name` in `wrangler.jsonc`; the import form suggests the repo name, so change it) |
    | Production branch | `master` |
    | Root directory / Path | `relay` |
    | Build command | *(leave empty)* |
