@@ -68,7 +68,7 @@ On Android, open it in Chrome and choose **⋮ → Add to Home screen** for an a
 2. **Share link?** It loads the share URL and reads where it points (canonical URL, `og:url`, or the login redirect target), then converts that.
 3. **`pfbid` post or reel?** It loads Facebook's embed page (`plugins/post.php` or `plugins/video.php`) and extracts the numeric post or video link from it.
 
-Browsers block a page from reading facebook.com directly (CORS), so steps 2 and 3 go through a relay. By default that is [Jina Reader](https://jina.ai/reader/) (`r.jina.ai`), which renders the page and allows cross-origin requests. A few other public relays are tried as fallbacks.
+Browsers block a page from reading facebook.com directly (CORS), so steps 2 and 3 go through a relay. By default that is this project's own Cloudflare Worker, `fb-relay.anasd.workers.dev`, built from [`relay/`](relay/). If it fails, the page falls back to [Jina Reader](https://jina.ai/reader/) (`r.jina.ai`), which renders the page and allows cross-origin requests, and then a few other public relays.
 
 ## Requirements
 
@@ -89,7 +89,7 @@ A lookup can take 10–20 seconds. If one fails, the result card shows **Open on
 
 ## Using Your Own Relay
 
-Free public relays come and go. For reliability, run your own relay: a tiny Cloudflare Worker that lives in [`relay/`](relay/) and only forwards Facebook `plugins/` pages, so it can't be abused as an open proxy. Once its URL is saved under **Settings** in the page, it is tried before the public relays. The setting is stored in your browser.
+The page already uses `fb-relay.anasd.workers.dev` by default. To run your own copy instead (for example in a fork), deploy the relay: a tiny Cloudflare Worker that lives in [`relay/`](relay/) and only forwards Facebook `plugins/` pages, so it can't be abused as an open proxy. Once its URL is saved under **Settings** in the page, it is tried before the default relay. The setting is stored in your browser.
 
 ```
 relay/
@@ -131,7 +131,7 @@ With Node.js installed: `cd relay`, then `npx wrangler login` and `npx wrangler 
 
 - Private posts, closed-group posts and posts Facebook won't embed cannot be resolved.
 - The `pfbid` value can't be decoded offline, so a relay is always needed for it.
-- **Privacy:** links that need a lookup are sent to the relay (Jina Reader by default, or your own Worker).
+- **Privacy:** links that need a lookup are sent to the relay (`fb-relay` by default, Jina Reader as a fallback, or your own Worker).
 - Results depend on Facebook's markup; if it changes, extraction may need updating.
 
 ## Self-Hosting
