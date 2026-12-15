@@ -68,7 +68,7 @@ On Android, open it in Chrome and choose **⋮ → Add to Home screen** for an a
 2. **Share link?** It loads the share URL and reads where it points (canonical URL, `og:url`, or the login redirect target), then converts that.
 3. **`pfbid` post or reel?** It loads Facebook's embed page (`plugins/post.php` or `plugins/video.php`) and extracts the numeric post or video link from it.
 
-Browsers block a page from reading facebook.com directly (CORS), so steps 2 and 3 go through a relay. By default that is the site's own relay, `/relay` on the same Cloudflare Worker that serves the page ([`src/index.js`](src/index.js)). If it fails, the page falls back to [Jina Reader](https://jina.ai/reader/) (`r.jina.ai`), which renders the page and allows cross-origin requests, and then a few other public relays.
+Browsers block a page from reading facebook.com directly (CORS), so steps 2 and 3 go through a relay. By default that is the site's own relay, `/relay` on the same Cloudflare Worker that serves the page ([`src/worker.js`](src/worker.js)). If it fails, the page falls back to [Jina Reader](https://jina.ai/reader/) (`r.jina.ai`), which renders the page and allows cross-origin requests, and then a few other public relays.
 
 ## Requirements
 
@@ -93,7 +93,7 @@ The whole site, frontend and backend, is one Cloudflare Worker deployed from thi
 
 ```
 public/index.html   # the converter page, served as a static asset at /
-src/index.js        # the Worker: /relay?url=… CORS relay for Facebook embed pages
+src/worker.js       # the Worker: /relay?url=… CORS relay for Facebook embed pages
 wrangler.jsonc      # Worker name (fb-url-converter), assets folder, compatibility date
 assets/             # README artwork only (not deployed)
 ```
