@@ -1,9 +1,12 @@
 {
   "$schema": "https://unpkg.com/wrangler/config-schema.json",
   // Must match the Worker's name in the Cloudflare dashboard.
-  "name": "fb-relay",
+  "name": "fb-url-converter",
   "main": "src/index.js",
   "compatibility_date": "2026-12-14",
+  // The converter page. Files here are served as-is; "/" serves index.html.
+  // Requests that don't match a file (e.g. /relay) go to src/index.js.
+  "assets": { "directory": "./public" },
   "workers_dev": true,
   // No per-version preview URLs; only the main workers.dev address is served.
   "preview_urls": false,

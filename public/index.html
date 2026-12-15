@@ -66,7 +66,7 @@
       <button class="secondary" id="paste" type="button">Paste</button>
       <button class="secondary" id="clear" type="button">Clear</button>
     </div>
-    <div class="hint">Works for public posts. The page asks Facebook's embed page (<code>plugins/post.php</code>) for the numeric ID through this project's own relay (<code>fb-relay</code>, with Jina Reader as a fallback), because browsers block reading facebook.com directly from another page. A lookup can take 10–20 seconds.</div>
+    <div class="hint">Works for public posts. The page asks Facebook's embed page (<code>plugins/post.php</code>) for the numeric ID through this site's own relay (<code>/relay</code>, with Jina Reader as a fallback), because browsers block reading facebook.com directly from another page. A lookup can take 10–20 seconds.</div>
   </div>
 
   <div id="results"></div>
@@ -79,9 +79,9 @@
 
   <details id="settings">
     <summary>Settings: use a different relay (optional)</summary>
-    <p>By default the page uses <code>fb-relay.anasd.workers.dev</code>, a Cloudflare Worker built from the <a href="https://github.com/0xAnasEzz/fb-url-converter/tree/master/relay" target="_blank" rel="noopener noreferrer" style="color:var(--accent)"><code>relay/</code> folder</a>, then public relays as fallbacks. To use your own copy instead, deploy the same Worker yourself (setup steps in the README), then paste its URL here and press Save. It only relays Facebook embed pages.</p>
+    <p>By default the page uses this site's own relay, <code>/relay</code> on the same Cloudflare Worker that serves this page (<a href="https://github.com/0xAnasEzz/fb-url-converter/blob/master/src/index.js" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">source</a>), then public relays as fallbacks. To use your own copy instead, deploy this project to Cloudflare (steps in the README), then paste its relay URL here, e.g. <code>https://your-worker.your-name.workers.dev/relay</code>, and press Save. It only relays Facebook embed pages.</p>
     <div class="row" style="margin-top:0">
-      <input id="ownRelay" type="url" placeholder="https://your-worker.your-name.workers.dev" style="flex:1 1 260px;padding:8px 10px;font:inherit;color:var(--text);background:transparent;border:1px solid var(--border);border-radius:8px">
+      <input id="ownRelay" type="url" placeholder="https://your-worker.your-name.workers.dev/relay" style="flex:1 1 260px;padding:8px 10px;font:inherit;color:var(--text);background:transparent;border:1px solid var(--border);border-radius:8px">
       <button class="secondary" id="saveRelay" type="button">Save</button>
     </div>
   </details>
@@ -95,13 +95,15 @@
   // Relays, tried in order: a custom relay from Settings (if set), then this project's
   // own Cloudflare Worker (relay/ in the repo), then public fallbacks.
   // Jina Reader renders the page in a real browser and returns it; it allows cross-origin calls.
-  const DEFAULT_RELAY = 'https://fb-relay.anasd.workers.dev';
+  const DEFAULT_RELAY = 'https://fb-url-converter.anasd.workers.dev/relay';
+  // Saved values from before the relay moved to /relay on this site; skip them.
+  const RETIRED = ['https://fb-relay.anasd.workers.dev', 'https://fb-url-converter.anasd.workers.dev'];
   const viaQuery = base => u => base + (base.includes('?') ? '&' : '?') + 'url=' + encodeURIComponent(u);
   function relays() {
     const own = store.get('ownRelay').trim().replace(/\/+$/, '');
     const list = [];
-    if (own && own !== DEFAULT_RELAY) list.push({ name: 'your relay', url: viaQuery(own) });
-    list.push({ name: 'fb-relay', url: viaQuery(DEFAULT_RELAY) });
+    if (own && own !== DEFAULT_RELAY && !RETIRED.includes(own)) list.push({ name: 'your relay', url: viaQuery(own) });
+    list.push({ name: 'site relay', url: viaQuery(DEFAULT_RELAY) });
     list.push(
       { name: 'Jina (HTML)', url: u => 'https://r.jina.ai/' + u, headers: { 'X-Return-Format': 'html' } },
       { name: 'Jina (text)', url: u => 'https://r.jina.ai/' + u },
