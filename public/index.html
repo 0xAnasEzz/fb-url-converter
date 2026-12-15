@@ -11,9 +11,9 @@
 <style>
   :root { color-scheme:light dark; --bg:#f4f6fa; --card:#fff; --text:#1c1e21; --muted:#65676b; --accent:#1877f2; --ok:#1a7f37; --err:#c62828; --border:#dadde1; }
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) { --bg:#18191a; --card:#242526; --text:#e4e6eb; --muted:#b0b3b8; --border:#3e4042; }
+    :root:not([data-theme="light"]) { --bg:#18191a; --card:#242526; --text:#e4e6eb; --muted:#b0b3b8; --border:#3e4042; --err:#f47067; --ok:#3fb950; }
   }
-  :root[data-theme="dark"] { color-scheme:dark; --bg:#18191a; --card:#242526; --text:#e4e6eb; --muted:#b0b3b8; --border:#3e4042; }
+  :root[data-theme="dark"] { color-scheme:dark; --bg:#18191a; --card:#242526; --text:#e4e6eb; --muted:#b0b3b8; --border:#3e4042; --err:#f47067; --ok:#3fb950; }
   :root[data-theme="light"] { color-scheme:light; }
   header { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
   #theme { flex:none; display:inline-flex; align-items:center; gap:6px; padding:6px 12px; font-size:.85rem; }
@@ -35,16 +35,24 @@
   button:disabled { opacity:.6; cursor:progress; }
   .hint { color:var(--muted); font-size:.85rem; margin-top:8px; }
   #results { margin-top:16px; display:grid; gap:12px; }
-  .res { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px 14px; word-break:break-all; }
-  .res .in { color:var(--muted); font-size:.8rem; }
-  .res .out { margin-top:6px; font-weight:600; }
-  .res .out a { color:var(--accent); }
+  .res { display:grid; gap:12px; background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px 16px; }
   .res.ok { border-left:4px solid var(--ok); }
   .res.err { border-left:4px solid var(--err); }
   .res.pending { border-left:4px solid var(--muted); }
-  .res .msg { font-size:.9rem; margin-top:6px; }
-  .res .acts { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
-  .res .acts button, .res .acts a.btn { font-size:.85rem; padding:6px 12px; }
+  .field .label { font-size:.7rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-bottom:4px; }
+  .field .val { display:flex; align-items:center; gap:10px; }
+  .field .text { flex:1; min-width:0; word-break:break-all; font-size:.9rem; line-height:1.45; }
+  .field.raw .text { color:var(--muted); }
+  .field.conv .text { font-weight:600; font-size:.95rem; }
+  .field.conv a { color:var(--accent); }
+  .field.err .text { color:var(--err); }
+  button.icon { flex:none; width:30px; height:30px; padding:0; display:inline-grid; place-items:center; background:transparent;
+                color:var(--muted); border:1px solid var(--border); border-radius:6px; }
+  button.icon:hover, button.icon:focus-visible { color:var(--text); border-color:var(--muted); }
+  button.icon.done { color:var(--ok); border-color:var(--ok); }
+  button.icon svg { width:15px; height:15px; }
+  .res .acts { display:flex; gap:8px; flex-wrap:wrap; }
+  .res .acts a.btn { font-size:.85rem; padding:6px 12px; }
   a.btn { text-decoration:none; border:1px solid var(--border); border-radius:8px; color:var(--text); font-weight:600; }
   details { margin-top:20px; color:var(--muted); font-size:.9rem; }
   details summary { cursor:pointer; }
@@ -164,23 +172,37 @@
     return convertRemote(u);
   }
 
+  const ICON_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+  const ICON_DONE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+
+  // One labelled row of a result card. With copy set, adds a small copy button for that value.
+  function field(cls, label, html, copyValue) {
+    const btn = copyValue == null ? '' :
+      `<button class="icon copy" type="button" data-copy="${esc(copyValue)}" title="Copy ${esc(label.toLowerCase())}" aria-label="Copy ${esc(label.toLowerCase())}">${ICON_COPY}</button>`;
+    return `<div class="field ${cls}"><div class="label">${esc(label)}</div><div class="val"><div class="text">${html}</div>${btn}</div></div>`;
+  }
+
+  function wireCopy(el) {
+    el.querySelectorAll('button.copy').forEach(b => { b.onclick = () => copy(b.dataset.copy, b); });
+  }
+
   function card(raw) {
     const el = document.createElement('div');
     el.className = 'res pending';
-    el.innerHTML = `<div class="in">${esc(raw)}</div><div class="msg">Working…</div>`;
+    el.innerHTML = field('raw', 'Raw URL', esc(raw), raw) + field('status', 'Status', '<span class="msg">Working…</span>');
+    wireCopy(el);
     out.appendChild(el);
     return el;
   }
 
   function showOk(el, raw, result, how) {
     el.className = 'res ok';
-    el.innerHTML = `<div class="in">${esc(raw)}</div>
-      <div class="out"><a href="${esc(result)}" target="_blank" rel="noopener noreferrer">${esc(result)}</a></div>
-      <div class="msg" style="color:var(--muted)">${esc(how)}</div>
-      <div class="acts"><button class="secondary copy">Copy</button></div>`;
-    el.querySelector('.copy').onclick = e => copy(result, e.target);
+    el.innerHTML =
+      field('raw', 'Raw URL', esc(raw), raw) +
+      field('conv', 'Converted URL', `<a href="${esc(result)}" target="_blank" rel="noopener noreferrer">${esc(result)}</a>`, result) +
+      field('how', 'Conversion Method', esc(how));
+    wireCopy(el);
   }
-
 
   function showErr(el, raw, msg, u) {
     el.className = 'res err';
@@ -189,9 +211,11 @@
       const k = classify(u).kind;
       open = k === 'share' ? u.href : k === 'video' ? embedVideo(u.href) : embedPost(u.href);
     }
-    el.innerHTML = `<div class="in">${esc(raw)}</div>
-      <div class="msg" style="color:var(--err)">${esc(msg)}</div>
-      ${open ? `<div class="acts"><a class="btn" href="${esc(open)}" target="_blank" rel="noopener noreferrer">Open on Facebook</a></div>` : ''}`;
+    el.innerHTML =
+      field('raw', 'Raw URL', esc(raw), raw) +
+      field('err', 'Error', esc(msg)) +
+      (open ? `<div class="acts"><a class="btn" href="${esc(open)}" target="_blank" rel="noopener noreferrer">Open on Facebook</a></div>` : '');
+    wireCopy(el);
   }
 
   async function copy(text, b) {
@@ -200,9 +224,9 @@
       const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta);
       ta.select(); document.execCommand('copy'); ta.remove();
     }
-    const old = b.textContent; b.textContent = 'Copied'; setTimeout(() => b.textContent = old, 1200);
+    b.innerHTML = ICON_DONE; b.classList.add('done');
+    clearTimeout(b._t); b._t = setTimeout(() => { b.innerHTML = ICON_COPY; b.classList.remove('done'); }, 1200);
   }
-
 
   async function run() {
     const lines = input.value.split(/\s+/).map(s => s.trim()).filter(Boolean);
