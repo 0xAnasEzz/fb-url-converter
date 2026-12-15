@@ -79,7 +79,7 @@
 
   <details id="settings">
     <summary>Settings: use a different relay (optional)</summary>
-    <p>By default the page uses <code>fb-relay.anasd.workers.dev</code>, a Cloudflare Worker built from the <a href="https://github.com/0xAnasEzz/fb-url-converter/tree/master/relay" target="_blank" rel="noopener noreferrer" style="color:var(--accent)"><code>relay/</code> folder</a>, then public relays as fallbacks. To use your own copy instead, deploy that Worker from the <a href="https://github.com/0xAnasEzz/fb-url-converter/tree/master/relay" target="_blank" rel="noopener noreferrer" style="color:var(--accent)"><code>relay/</code> folder of this project</a> (setup steps in the README), then paste its URL here and press Save. It only relays Facebook embed pages.</p>
+    <p>By default the page uses <code>fb-relay.anasd.workers.dev</code>, a Cloudflare Worker built from the <a href="https://github.com/0xAnasEzz/fb-url-converter/tree/master/relay" target="_blank" rel="noopener noreferrer" style="color:var(--accent)"><code>relay/</code> folder</a>, then public relays as fallbacks. To use your own copy instead, deploy the same Worker yourself (setup steps in the README), then paste its URL here and press Save. It only relays Facebook embed pages.</p>
     <div class="row" style="margin-top:0">
       <input id="ownRelay" type="url" placeholder="https://your-worker.your-name.workers.dev" style="flex:1 1 260px;padding:8px 10px;font:inherit;color:var(--text);background:transparent;border:1px solid var(--border);border-radius:8px">
       <button class="secondary" id="saveRelay" type="button">Save</button>
