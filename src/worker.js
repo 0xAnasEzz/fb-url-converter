@@ -1,45 +1,50 @@
 // fb-url-converter Worker.
-//   /             -> the converter page (public/index.html, served as a static asset)
-//   /relay?url=…  -> a minimal CORS relay for Facebook embed pages
-// The relay only forwards www.facebook.com/plugins/*, so it can't be used as an open proxy.
+//   /                -> the converter page (public/index.html, served as a static asset)
+//   /convert?url=…   -> JSON API: converts a Facebook link to its legacy numeric form
+// Conversion logic lives in convert.js. Only facebook.com pages (and Jina Reader as a
+// fallback) are ever fetched, so this can't be used as an open proxy.
+
+import { convert, ConvertError } from './convert.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': '*',
 };
+const CACHE_SECONDS = 86400;
 
-const BROWSER_HEADERS = {
-  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-  'Accept': 'text/html,application/xhtml+xml,*/*;q=0.8',
-  'Accept-Language': 'en-US,en;q=0.9',
-  'Sec-Fetch-Dest': 'iframe',
-  'Sec-Fetch-Mode': 'navigate',
-  'Sec-Fetch-Site': 'cross-site',
-};
+const json = (body, status, extra = {}) => new Response(JSON.stringify(body), {
+  status,
+  headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', ...extra },
+});
 
-const reply = (body, status) => new Response(body, { status, headers: CORS });
-
-async function relay(req) {
+async function handleConvert(req, ctx) {
   if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
+  if (req.method !== 'GET') return json({ ok: false, error: 'Use GET /convert?url=…' }, 405);
 
-  let target;
-  try { target = new URL(new URL(req.url).searchParams.get('url')); }
-  catch { return reply('bad url', 400); }
+  const input = new URL(req.url).searchParams.get('url') || '';
+  if (!input) return json({ ok: false, error: 'Missing ?url= parameter.' }, 400);
 
-  if (target.hostname !== 'www.facebook.com' || !target.pathname.startsWith('/plugins/'))
-    return reply('forbidden', 403);
+  // Successful results are cached for a day, keyed on the exact input.
+  const cache = caches.default;
+  const key = new Request('https://cache.fb-url-converter/convert?url=' + encodeURIComponent(input.trim()));
+  const hit = await cache.match(key);
+  if (hit) return hit;
 
-  const r = await fetch(target, { headers: BROWSER_HEADERS });
-  return new Response(await r.text(), {
-    status: r.status,
-    headers: { ...CORS, 'Content-Type': 'text/plain; charset=utf-8' },
-  });
+  try {
+    const { url, how } = await convert(input);
+    const res = json({ ok: true, input, url, how }, 200, { 'Cache-Control': `public, max-age=${CACHE_SECONDS}` });
+    ctx.waitUntil(cache.put(key, res.clone()));
+    return res;
+  } catch (e) {
+    const status = e instanceof ConvertError ? e.status : 500;
+    return json({ ok: false, input, error: e.message || 'Conversion failed.' }, status);
+  }
 }
 
 export default {
-  async fetch(req) {
+  async fetch(req, env, ctx) {
     const { pathname } = new URL(req.url);
-    if (pathname === '/relay' || pathname === '/relay/') return relay(req);
+    if (pathname === '/convert' || pathname === '/convert/') return handleConvert(req, ctx);
     return new Response('not found', { status: 404 });
   },
 };

@@ -35,6 +35,7 @@ It automates the manual trick of opening a post through Facebook's embed page (`
 - [Try It](#try-it)
 - [Supported Links](#supported-links)
 - [How It Works](#how-it-works)
+- [API](#api)
 - [Requirements](#requirements)
 - [Usage](#usage)
 - [Project Layout](#project-layout)
@@ -64,11 +65,25 @@ On Android, open it in Chrome and choose **⋮ → Add to Home screen** for an a
 
 ## How It Works
 
-1. **Already numeric?** The page rewrites the link on your device; no network request is made.
-2. **Share link?** It loads the share URL and reads where it points (canonical URL, `og:url`, or the login redirect target), then converts that.
-3. **`pfbid` post or reel?** It loads Facebook's embed page (`plugins/post.php` or `plugins/video.php`) and extracts the numeric post or video link from it.
+1. **Already numeric?** The page rewrites the link in your browser; no network request is made.
+2. **Anything else** goes to the site's API, `GET /convert?url=…`, on the same Cloudflare Worker that serves the page ([`src/convert.js`](src/convert.js)):
+   - **Share links:** the Worker follows Facebook's redirect itself (or reads the share page) to find the real post or video, then converts that.
+   - **`pfbid` posts:** it reads Facebook's post embed (`plugins/post.php`) and picks out the numeric post link.
+   - **Reels and videos:** it reads Facebook's video embed (`plugins/video.php`) to find the owner page.
 
-Browsers block a page from reading facebook.com directly (CORS), so steps 2 and 3 go through a relay. By default that is the site's own relay, `/relay` on the same Cloudflare Worker that serves the page ([`src/worker.js`](src/worker.js)). If it fails, the page falls back to [Jina Reader](https://jina.ai/reader/) (`r.jina.ai`), which renders the page and allows cross-origin requests, and then a few other public relays.
+The Worker fetches Facebook directly first and falls back to [Jina Reader](https://jina.ai/reader/) (`r.jina.ai`). Only the short answer (about 100 bytes) comes back to your browser, and successful results are cached for a day.
+
+## API
+
+```
+GET https://fb-url-converter.anasd.workers.dev/convert?url=<facebook link>
+```
+
+```json
+{ "ok": true, "input": "…/facebook/posts/pfbid02EhBtw…", "url": "https://www.facebook.com/facebook/posts/1754840243354655", "how": "Resolved via Facebook embed (direct)." }
+```
+
+On failure: `{ "ok": false, "input": "…", "error": "…" }` with status 400 (not a Facebook link), 422 (nothing found) or 502 (Facebook and Jina both failed). CORS is open, so any page or script can call it.
 
 ## Requirements
 
@@ -83,7 +98,7 @@ Browsers block a page from reading facebook.com directly (CORS), so steps 2 and 
 3. Press **Convert** (or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>).
 4. Tap **Copy** next to each result.
 
-A lookup can take 10–20 seconds. If one fails, the result card shows **Open on Facebook**: open the post, copy the link from its date, and paste that back in.
+A lookup usually takes a few seconds. If one fails, the result card shows **Open on Facebook**: open the post, copy the link from its date, and paste that back in.
 
 **Deep link:** `https://fb-url-converter.anasd.workers.dev/?url=<facebook link>` opens the page and converts the link straight away.
 
@@ -93,12 +108,13 @@ The whole site, frontend and backend, is one Cloudflare Worker deployed from thi
 
 ```
 public/index.html   # the converter page, served as a static asset at /
-src/worker.js       # the Worker: /relay?url=… CORS relay for Facebook embed pages
+src/worker.js       # the Worker entry point: routes /convert, caches results
+src/convert.js      # the conversion logic: link types, redirects, embed parsing
 wrangler.jsonc      # Worker name (fb-url-converter), assets folder, compatibility date
 assets/             # README artwork only (not deployed)
 ```
 
-The relay only forwards `www.facebook.com/plugins/*` pages, so it can't be abused as an open proxy. Because the page and the relay share one origin, the page calls `/relay` directly; public relays are only fallbacks.
+The Worker only ever fetches facebook.com pages (and Jina Reader as a fallback), so it can't be abused as an open proxy.
 
 ## Deploying
 
@@ -118,20 +134,20 @@ Cloudflare Workers Builds deploys the Worker from this repo on every push to `ma
    | Deploy command | `npx wrangler deploy` |
 
 5. Click **Save and Deploy**. The first build takes about a minute.
-6. Open `https://fb-url-converter.<subdomain>.workers.dev` for the page, and check the relay: `…/relay?url=https://example.com` should answer **forbidden**.
+6. Open `https://fb-url-converter.<subdomain>.workers.dev` for the page, and check the API: `…/convert?url=https://example.com` should answer `{"ok":false,…,"error":"Not a facebook.com URL."}`.
    A brand-new `workers.dev` subdomain can reject HTTPS (`SSL_ERROR_NO_CYPHER_OVERLAP`) for a few minutes until its certificate is issued.
 
 Build logs are under the Worker's **Deployments** tab; live request logs under **Observability**.
 
 **From your computer instead:** with Node.js installed, run `npx wrangler login`, then `npx wrangler deploy` in the repo root.
 
-**Using your own relay with this site:** deploy your own copy as above, then paste its relay URL (`https://<your-worker>.workers.dev/relay`) under **Settings** in the page and press **Save**. It's tried before the default relay, and the setting is stored in your browser.
+**Running your own copy:** after deploying, change `API` near the top of the script in `public/index.html` to your Worker's `/convert` address.
 
-**Without Cloudflare:** `public/index.html` also works on its own from any static host or straight from disk; it then uses this site's relay (or the public fallbacks).
+**Without Cloudflare:** `public/index.html` also works on its own from any static host or straight from disk; it then calls this site's `/convert`.
 
 ## Limitations
 
 - Private posts, closed-group posts and posts Facebook won't embed cannot be resolved.
-- The `pfbid` value can't be decoded offline, so a relay is always needed for it.
-- **Privacy:** links that need a lookup are sent to the relay (the site's own `/relay` by default, Jina Reader as a fallback, or your own Worker).
+- The `pfbid` value can't be decoded offline, so the server is always needed for it.
+- **Privacy:** links that need a lookup are sent to the site's Worker, which may pass them on to Jina Reader as a fallback. Results are cached by Cloudflare for a day.
 - Results depend on Facebook's markup; if it changes, extraction may need updating.
