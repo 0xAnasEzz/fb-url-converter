@@ -112,10 +112,29 @@
     return u;
   }
 
-  const FB = 'https://www.facebook.com';
+  const FB = 'https://www.facebook.com'; // for Open on Facebook links
+
+  // Converted links use facebook.com (no www.) and keep only the query parameters that
+  // identify the content; tracking parameters are dropped. (Same rules as tidyUrl() in src/convert.js.)
+  const OUT = 'https://facebook.com';
+  const KEEP_PARAMS = {
+    '/watch': ['v'], '/watch/': ['v'],
+    '/photo.php': ['fbid'],
+    '/story.php': ['story_fbid', 'id'], '/permalink.php': ['story_fbid', 'id'],
+  };
+  function tidyUrl(s) {
+    const u = new URL(s);
+    u.protocol = 'https:';
+    u.hostname = 'facebook.com';
+    u.hash = '';
+    const keep = KEEP_PARAMS[u.pathname] || [];
+    for (const k of [...u.searchParams.keys()]) if (!keep.includes(k)) u.searchParams.delete(k);
+    return u.href;
+  }
+
   const isNum = s => /^\d{5,}$/.test(s || '');
-  const postUrl = (page, id) => `${FB}/${page}/posts/${id}`;
-  const videoUrl = (owner, id) => `${FB}/${owner}/videos/${id}`;
+  const postUrl = (page, id) => `${OUT}/${page}/posts/${id}`;
+  const videoUrl = (owner, id) => `${OUT}/${owner}/videos/${id}`;
   const embedPost = href => `${FB}/plugins/post.php?href=${encodeURIComponent(href)}&show_text=true&width=500`;
   const embedVideo = href => `${FB}/plugins/video.php?href=${encodeURIComponent(href)}&show_text=true&width=500`;
 
@@ -146,7 +165,7 @@
   function convertLocally(u) {
     const c = classify(u);
     if (c.kind === 'post' && isNum(c.id) && c.page) return postUrl(c.page, c.id);
-    if (c.kind === 'photo') return `${FB}/photo.php?fbid=${c.id}`;
+    if (c.kind === 'photo') return `${OUT}/photo.php?fbid=${c.id}`;
     if (c.kind === 'video' && isNum(c.id) && c.owner) return videoUrl(c.owner, c.id);
     return null;
   }
@@ -161,13 +180,13 @@
       throw new Error(e.name === 'TimeoutError' ? 'the server took too long to answer.' : 'could not reach the server.');
     }
     if (!data.ok) throw new Error(data.error || 'HTTP ' + r.status);
-    return { url: data.url, how: data.how };
+    return { url: tidyUrl(data.url), how: data.how };
   }
 
   // Main conversion. Returns { url, how }.
   async function convert(u, status) {
     const local = convertLocally(u);
-    if (local) return { url: local, how: 'Already numeric, converted locally.' };
+    if (local) return { url: tidyUrl(local), how: 'Already numeric, converted locally.' };
     status('Looking it up…');
     return convertRemote(u);
   }

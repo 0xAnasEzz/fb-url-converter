@@ -6,7 +6,7 @@
 //   reels/videos → read Facebook's video embed (plugins/video.php) to find the owner page
 // Every Facebook page is fetched directly first, then through Jina Reader as a fallback.
 
-const FB = 'https://www.facebook.com';
+const FB = 'https://www.facebook.com'; // for fetching Facebook pages
 const TIMEOUT_MS = 15000;
 const MAX_HOPS = 3;
 
@@ -21,9 +21,27 @@ export class ConvertError extends Error {
   constructor(message, status = 422) { super(message); this.status = status; }
 }
 
+// Converted links use facebook.com (no www.) and keep only the query parameters that
+// identify the content; anything else (tracking such as __cft__, mibextid, rdid…) is dropped.
+const OUT = 'https://facebook.com';
+const KEEP_PARAMS = {
+  '/watch': ['v'], '/watch/': ['v'],
+  '/photo.php': ['fbid'],
+  '/story.php': ['story_fbid', 'id'], '/permalink.php': ['story_fbid', 'id'],
+};
+export function tidyUrl(s) {
+  const u = new URL(s);
+  u.protocol = 'https:';
+  u.hostname = 'facebook.com';
+  u.hash = '';
+  const keep = KEEP_PARAMS[u.pathname] || [];
+  for (const k of [...u.searchParams.keys()]) if (!keep.includes(k)) u.searchParams.delete(k);
+  return u.href;
+}
+
 const isNum = s => /^\d{5,}$/.test(s || '');
-const postUrl = (page, id) => `${FB}/${page}/posts/${id}`;
-const videoUrl = (owner, id) => owner ? `${FB}/${owner}/videos/${id}` : `${FB}/watch/?v=${id}`;
+const postUrl = (page, id) => `${OUT}/${page}/posts/${id}`;
+const videoUrl = (owner, id) => owner ? `${OUT}/${owner}/videos/${id}` : `${OUT}/watch/?v=${id}`;
 const embedPost = href => `${FB}/plugins/post.php?href=${encodeURIComponent(href)}&show_text=true&width=500`;
 const embedVideo = href => `${FB}/plugins/video.php?href=${encodeURIComponent(href)}&show_text=true&width=500`;
 
@@ -66,7 +84,7 @@ export function classify(u) {
 export function convertLocally(u) {
   const c = classify(u);
   if (c.kind === 'post' && isNum(c.id) && c.page) return postUrl(c.page, c.id);
-  if (c.kind === 'photo') return `${FB}/photo.php?fbid=${c.id}`;
+  if (c.kind === 'photo') return `${OUT}/photo.php?fbid=${c.id}`;
   if (c.kind === 'video' && isNum(c.id) && c.owner) return videoUrl(c.owner, c.id);
   return null;
 }
@@ -181,8 +199,13 @@ async function followRedirects(u) {
   return null;
 }
 
-// Convert a Facebook URL. Returns { url, how }; throws ConvertError.
-export async function convert(raw, hops = 0) {
+// Convert a Facebook URL. Returns { url, how } with a tidy url; throws ConvertError.
+export async function convert(raw) {
+  const r = await resolve(raw);
+  return { url: tidyUrl(r.url), how: r.how };
+}
+
+async function resolve(raw, hops = 0) {
   const u = typeof raw === 'string' ? parseFb(raw) : raw;
   if (!u) throw new ConvertError('Not a facebook.com URL.', 400);
 
@@ -209,8 +232,8 @@ export async function convert(raw, hops = 0) {
       try { target = (await viaSources(u.href, h => findTarget(h, u.href), BROWSER_HEADERS)).found; } catch {}
     }
     if (target) {
-      const r = await convert(target, hops + 1);
-      return { url: r.url, how: `Share link → ${target.href} → ${r.how}` };
+      const r = await resolve(target, hops + 1);
+      return { url: r.url, how: `Share link → ${tidyUrl(target.href)} → ${r.how}` };
     }
     const { found, via } = c.video
       ? await viaSources(embedVideo(u.href), h => extractVideo(h, null))

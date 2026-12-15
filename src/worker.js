@@ -11,6 +11,7 @@ const CORS = {
   'Access-Control-Allow-Headers': '*',
 };
 const CACHE_SECONDS = 86400;
+const CACHE_VERSION = 'v2';
 
 const json = (body, status, extra = {}) => new Response(JSON.stringify(body), {
   status,
@@ -25,8 +26,9 @@ async function handleConvert(req, ctx) {
   if (!input) return json({ ok: false, error: 'Missing ?url= parameter.' }, 400);
 
   // Successful results are cached for a day, keyed on the exact input.
+  // Bump CACHE_VERSION whenever the output format changes, so old answers aren't served.
   const cache = caches.default;
-  const key = new Request('https://cache.fb-url-converter/convert?url=' + encodeURIComponent(input.trim()));
+  const key = new Request(`https://cache.fb-url-converter/${CACHE_VERSION}/convert?url=` + encodeURIComponent(input.trim()));
   const hit = await cache.match(key);
   if (hit) return hit;
 

@@ -21,7 +21,7 @@
 ```
 https://www.facebook.com/facebook/posts/pfbid02EhBtwRbnV8SCUJgt6paqKDVMwYEVHUfLwM8LLkv5Bd5SdiiukHj5SiTnASNYeUwal
                                   ↓
-https://www.facebook.com/facebook/posts/1754840243354655
+https://facebook.com/facebook/posts/1754840243354655
 ```
 
 It automates the manual trick of opening a post through Facebook's embed page (`plugins/post.php?href=…`) and reading the numeric ID from it.
@@ -61,6 +61,8 @@ On Android, open it in Chrome and choose **⋮ → Add to Home screen** for an a
 | `story.php` / `permalink.php` | `/story.php?story_fbid=1754840243354655&id=20531316728` | `/20531316728/posts/1754840243354655` |
 | Already numeric | `/facebook/posts/1754840243354655`, `/facebook/videos/…/1031381833361986` | Normalized, converted on your device |
 
+Converted links always use `facebook.com` (no `www.`) and keep only the query parameters that identify the content (`v` for `/watch`, `fbid` for `photo.php`); tracking parameters such as `__cft__`, `mibextid` or `rdid` are dropped.
+
 `m.`, `mbasic.`, `web.` and `fb.watch` links are accepted too. Paste several links (one per line) to convert them in one go.
 
 ## How It Works
@@ -80,7 +82,7 @@ GET https://fb-url-converter.anasd.workers.dev/convert?url=<facebook link>
 ```
 
 ```json
-{ "ok": true, "input": "…/facebook/posts/pfbid02EhBtw…", "url": "https://www.facebook.com/facebook/posts/1754840243354655", "how": "Resolved via Facebook embed (direct)." }
+{ "ok": true, "input": "…/facebook/posts/pfbid02EhBtw…", "url": "https://facebook.com/facebook/posts/1754840243354655", "how": "Resolved via Facebook embed (direct)." }
 ```
 
 On failure: `{ "ok": false, "input": "…", "error": "…" }` with status 400 (not a Facebook link), 422 (nothing found) or 502 (Facebook and Jina both failed). CORS is open, so any page or script can call it.
