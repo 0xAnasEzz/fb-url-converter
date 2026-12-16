@@ -156,7 +156,12 @@
     }
     if (/^(story|permalink)\.php$/i.test(p0)) return { kind: 'post', page: q('id'), id: q('story_fbid') };
     const pi = parts.findIndex(s => s === 'posts' || s === 'permalink');
-    if (pi > 0) return { kind: 'post', page: parts.slice(0, pi).join('/'), id: parts[pi + 1] };
+    if (pi > 0) {
+      // /<page>/posts/<id> or, in Facebook's canonical form, /<page>/posts/<title-slug>/<id>
+      const rest = parts.slice(pi + 1);
+      const id = rest.find(s => isNum(s) || /^pfbid/i.test(s)) || rest[0];
+      return { kind: 'post', page: parts.slice(0, pi).join('/'), id };
+    }
     if (/^photo(\.php)?$/i.test(p0) && isNum(q('fbid'))) return { kind: 'photo', id: q('fbid') };
     return { kind: 'unknown' };
   }

@@ -16,6 +16,19 @@ const BROWSER_HEADERS = {
   'Accept-Language': 'en-US,en;q=0.9',
 };
 const EMBED_HEADERS = { ...BROWSER_HEADERS, 'Sec-Fetch-Dest': 'iframe', 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Site': 'cross-site' };
+// Opening a link in a new tab. Share links only answer with their redirect to requests like this.
+const NAV_HEADERS = {
+  ...BROWSER_HEADERS,
+  'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+  'Sec-CH-UA': '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"',
+  'Sec-CH-UA-Mobile': '?0',
+  'Sec-CH-UA-Platform': '"Windows"',
+  'Sec-Fetch-Dest': 'document',
+  'Sec-Fetch-Mode': 'navigate',
+  'Sec-Fetch-Site': 'none',
+  'Sec-Fetch-User': '?1',
+  'Upgrade-Insecure-Requests': '1',
+};
 
 export class ConvertError extends Error {
   constructor(message, status = 422) { super(message); this.status = status; }
@@ -75,7 +88,12 @@ export function classify(u) {
   }
   if (/^(story|permalink)\.php$/i.test(p0)) return { kind: 'post', page: q('id'), id: q('story_fbid') };
   const pi = parts.findIndex(s => s === 'posts' || s === 'permalink');
-  if (pi > 0) return { kind: 'post', page: parts.slice(0, pi).join('/'), id: parts[pi + 1] };
+  if (pi > 0) {
+    // /<page>/posts/<id> or, in Facebook's canonical form, /<page>/posts/<title-slug>/<id>
+    const rest = parts.slice(pi + 1);
+    const id = rest.find(s => isNum(s) || /^pfbid/i.test(s)) || rest[0];
+    return { kind: 'post', page: parts.slice(0, pi).join('/'), id };
+  }
   if (/^photo(\.php)?$/i.test(p0) && isNum(q('fbid'))) return { kind: 'photo', id: q('fbid') };
   return { kind: 'unknown' };
 }
@@ -184,7 +202,7 @@ async function viaSources(url, accept, headers = EMBED_HEADERS) {
 async function followRedirects(u) {
   let cur = u.href;
   for (let i = 0; i < 5; i++) {
-    const r = await fetch(cur, { headers: BROWSER_HEADERS, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const r = await fetch(cur, { headers: NAV_HEADERS, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) });
     const loc = r.headers.get('location');
     if (r.status >= 300 && r.status < 400 && loc) {
       const next = new URL(loc, cur).href;
@@ -194,7 +212,7 @@ async function followRedirects(u) {
       continue;
     }
     if (r.ok) return findTarget(await r.text(), u.href);
-    return null;
+    throw new Error('HTTP ' + r.status);
   }
   return null;
 }
@@ -227,18 +245,25 @@ async function resolve(raw, hops = 0) {
   if (c.kind === 'share') {
     if (hops >= MAX_HOPS) throw new ConvertError('Too many redirects.');
     let target = null;
-    try { target = await followRedirects(u); } catch {}
+    const tried = [];
+    try { target = await followRedirects(u); if (!target) tried.push('redirect: nothing found'); }
+    catch (e) { tried.push(`redirect: ${e.name === 'TimeoutError' ? 'timed out' : e.message}`); }
     if (!target) {
-      try { target = (await viaSources(u.href, h => findTarget(h, u.href), BROWSER_HEADERS)).found; } catch {}
+      try { target = (await viaSources(u.href, h => findTarget(h, u.href), NAV_HEADERS)).found; }
+      catch (e) { tried.push(e.message); }
     }
     if (target) {
       const r = await resolve(target, hops + 1);
       return { url: r.url, how: `Share link → ${tidyUrl(target.href)} → ${r.how}` };
     }
-    const { found, via } = c.video
-      ? await viaSources(embedVideo(u.href), h => extractVideo(h, null))
-      : await viaSources(embedPost(u.href), h => extractPost(h, null));
-    return { url: found, how: `Resolved via Facebook embed (${via}).` };
+    try {
+      const { found, via } = c.video
+        ? await viaSources(embedVideo(u.href), h => extractVideo(h, null))
+        : await viaSources(embedPost(u.href), h => extractPost(h, null));
+      return { url: found, how: `Resolved via Facebook embed (${via}).` };
+    } catch (e) {
+      throw new ConvertError(`Share link: ${[...tried, 'embed: ' + e.message].join('; ')}`, 502);
+    }
   }
 
   // pfbid posts (posts/pfbid…, story.php?story_fbid=pfbid…) and anything else
