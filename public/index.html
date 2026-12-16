@@ -230,7 +230,10 @@
 </div>
 <div class="vh" id="sr" aria-live="polite"></div>
 
-<script>
+<script type="module">
+// The rules that need no network request are shared with the Worker (see convert-core.js).
+import { FB, tidyUrl, parseFb, classify, convertLocally, embedPost, embedVideo } from './convert-core.js';
+
 (() => {
   const $ = id => document.getElementById(id);
   const store = { get: k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
@@ -245,82 +248,6 @@
   const brk = s => esc(s).replace(/(?<=[^/:])\//g, '/<wbr>');
 
   // ---------- Conversion ----------
-
-  // Normalize what the user typed into a full facebook.com URL object.
-  function parseFb(raw) {
-    let s = raw.trim();
-    if (!s) return null;
-    if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
-    let u;
-    try { u = new URL(s); } catch { return null; }
-    if (!/(^|\.)facebook\.com$|(^|\.)fb\.com$|^fb\.watch$/i.test(u.hostname)) return null;
-    u.hostname = u.hostname.replace(/^(m|mbasic|web|touch|business)\./i, 'www.');
-    return u;
-  }
-
-  const FB = 'https://www.facebook.com'; // for Open on Facebook links
-
-  // Converted links use facebook.com (no www.) and keep only the query parameters that
-  // identify the content; tracking parameters are dropped. (Same rules as tidyUrl() in src/convert.js.)
-  const OUT = 'https://facebook.com';
-  const KEEP_PARAMS = {
-    '/watch': ['v'], '/watch/': ['v'],
-    '/photo.php': ['fbid'],
-    '/story.php': ['story_fbid', 'id'], '/permalink.php': ['story_fbid', 'id'],
-  };
-  function tidyUrl(s) {
-    const u = new URL(s);
-    u.protocol = 'https:';
-    u.hostname = 'facebook.com';
-    u.hash = '';
-    const keep = KEEP_PARAMS[u.pathname] || [];
-    for (const k of [...u.searchParams.keys()]) if (!keep.includes(k)) u.searchParams.delete(k);
-    return u.href;
-  }
-
-  const isNum = s => /^\d{5,}$/.test(s || '');
-  const postUrl = (page, id) => `${OUT}/${page}/posts/${id}`;
-  const videoUrl = (owner, id) => `${OUT}/${owner}/videos/${id}`;
-  const embedPost = href => `${FB}/plugins/post.php?href=${encodeURIComponent(href)}&show_text=true&width=500`;
-  const embedVideo = href => `${FB}/plugins/video.php?href=${encodeURIComponent(href)}&show_text=true&width=500`;
-
-  // Work out what kind of link this is and which IDs it already carries.
-  // (Same rules as classify() in src/convert.js.)
-  function classify(u) {
-    const parts = u.pathname.split('/').filter(Boolean);
-    const q = k => u.searchParams.get(k);
-    const p0 = (parts[0] || '').toLowerCase();
-    if (/^fb\.watch$/i.test(u.hostname)) return { kind: 'share', video: true };
-    if (p0 === 'share') return { kind: 'share', video: /^(v|r)$/i.test(parts[1] || '') };
-    if (p0 === 'reel' || p0 === 'reels') return { kind: 'video', id: parts[1], reel: true };
-    if (p0 === 'watch' && q('v')) return { kind: 'video', id: q('v') };
-    const vi = parts.indexOf('videos');
-    if (vi >= 0) {
-      const id = parts.slice(vi + 1).reverse().find(s => isNum(s) || /^pfbid/i.test(s)) || q('v');
-      const owner = vi > 0 ? parts.slice(0, vi).join('/') : null;
-      return { kind: 'video', id, owner };
-    }
-    if (/^(story|permalink)\.php$/i.test(p0)) return { kind: 'post', page: q('id'), id: q('story_fbid') };
-    const pi = parts.findIndex(s => s === 'posts' || s === 'permalink');
-    if (pi > 0) {
-      // /<page>/posts/<id> or, in Facebook's canonical form, /<page>/posts/<title-slug>/<id>
-      const rest = parts.slice(pi + 1);
-      const id = rest.find(s => isNum(s) || /^pfbid/i.test(s)) || rest[0];
-      return { kind: 'post', page: parts.slice(0, pi).join('/'), id };
-    }
-    if (/^photo(\.php)?$/i.test(p0) && isNum(q('fbid'))) return { kind: 'photo', id: q('fbid') };
-    return { kind: 'unknown' };
-  }
-
-  // Links that need no network request.
-  function convertLocally(u) {
-    const c = classify(u);
-    if (c.kind === 'post' && isNum(c.id) && c.page) return postUrl(c.page, c.id);
-    if (c.kind === 'photo') return `${OUT}/photo.php?fbid=${c.id}`;
-    if (c.kind === 'video' && c.reel && isNum(c.id)) return `${OUT}/reel/${c.id}`; // reels stay reels
-    if (c.kind === 'video' && isNum(c.id) && c.owner) return videoUrl(c.owner, c.id);
-    return null;
-  }
 
   // Ask the server. Returns { url, how }.
   async function convertRemote(u) {

@@ -8,7 +8,7 @@
   <strong>Turn modern Facebook links into their legacy, numeric form</strong>
   <br>
   <a href="https://fb-url-converter.anasd.workers.dev"><img src="https://img.shields.io/badge/Live-Cloudflare%20Workers-F38020.svg?logo=cloudflare&logoColor=white" alt="Live on Cloudflare Workers"></a>
-  <a href="public/index.html"><img src="https://img.shields.io/badge/Stack-Single%20HTML%20file-E34F26.svg?logo=html5&logoColor=white" alt="Single HTML file"></a>
+  <a href="public/index.html"><img src="https://img.shields.io/badge/Stack-Plain%20HTML%20%2B%20JS-E34F26.svg?logo=html5&logoColor=white" alt="Plain HTML + JS"></a>
   <a href="#requirements"><img src="https://img.shields.io/badge/Platform-Windows%20%7C%20Android%20%7C%20any%20browser-blue.svg" alt="Platform"></a>
 </p>
 
@@ -110,11 +110,12 @@ A lookup usually takes a few seconds. If one fails, the result card shows **Open
 The whole site, frontend and backend, is one Cloudflare Worker deployed from this repo:
 
 ```
-public/index.html   # the converter page, served as a static asset at /
-src/worker.js       # the Worker entry point: routes /convert, caches results
-src/convert.js      # the conversion logic: link types, redirects, embed parsing
-wrangler.jsonc      # Worker name (fb-url-converter), assets folder, compatibility date
-assets/             # README artwork only (not deployed)
+public/index.html        # the converter page, served as a static asset at /
+public/convert-core.js   # conversion rules shared by the page and the Worker (no network)
+src/worker.js            # the Worker entry point: routes /convert, caches results
+src/convert.js           # the Worker's lookups: share redirects, embed parsing
+wrangler.jsonc           # Worker name (fb-url-converter), assets folder, compatibility date
+assets/                  # README artwork only (not deployed)
 ```
 
 The Worker only ever fetches facebook.com pages (and Jina Reader as a fallback), so it can't be abused as an open proxy.
@@ -146,7 +147,7 @@ Build logs are under the Worker's **Deployments** tab; live request logs under *
 
 **Running your own copy:** after deploying, change `API` near the top of the script in `public/index.html` to your Worker's `/convert` address.
 
-**Without Cloudflare:** `public/index.html` also works on its own from any static host or straight from disk; it then calls this site's `/convert`.
+**Without Cloudflare:** the `public/` folder (`index.html` and `convert-core.js`) works on any static host; it then calls this site's `/convert`. It doesn't work opened straight from disk, because browsers don't load JavaScript modules from `file://` pages.
 
 ## Limitations
 
