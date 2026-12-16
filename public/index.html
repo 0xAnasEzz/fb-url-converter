@@ -180,7 +180,7 @@
   async function convertRemote(u) {
     let r, data;
     try {
-      r = await fetch(API + '?url=' + encodeURIComponent(u.href), { credentials: 'omit', signal: AbortSignal.timeout(TIMEOUT_MS) });
+      r = await fetch(API + '?url=' + encodeURIComponent(u.href), { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) });
       data = await r.json();
     } catch (e) {
       throw new Error(e.name === 'TimeoutError' ? 'the server took too long to answer.' : 'could not reach the server.');

@@ -25,18 +25,20 @@ async function handleConvert(req, ctx) {
   const input = new URL(req.url).searchParams.get('url') || '';
   if (!input) return json({ ok: false, error: 'Missing ?url= parameter.' }, 400);
 
-  // Successful results are cached for a day, keyed on the exact input.
+  // Successful results are cached here for a day, keyed on the exact input.
   // Bump CACHE_VERSION whenever the output format changes, so old answers aren't served.
+  // Browsers are told not to keep answers, so a version bump reaches them at once.
   const cache = caches.default;
   const key = new Request(`https://cache.fb-url-converter/${CACHE_VERSION}/convert?url=` + encodeURIComponent(input.trim()));
+  const noStore = { 'Cache-Control': 'no-store' };
   const hit = await cache.match(key);
-  if (hit) return hit;
+  if (hit) return json(await hit.json(), 200, noStore);
 
   try {
     const { url, how } = await convert(input);
-    const res = json({ ok: true, input, url, how }, 200, { 'Cache-Control': `public, max-age=${CACHE_SECONDS}` });
-    ctx.waitUntil(cache.put(key, res.clone()));
-    return res;
+    const body = { ok: true, input, url, how };
+    ctx.waitUntil(cache.put(key, json(body, 200, { 'Cache-Control': `public, max-age=${CACHE_SECONDS}` })));
+    return json(body, 200, noStore);
   } catch (e) {
     const status = e instanceof ConvertError ? e.status : 500;
     return json({ ok: false, input, error: e.message || 'Conversion failed.' }, status);
