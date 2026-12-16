@@ -63,7 +63,7 @@ On Android, open it in Chrome and choose **⋮ → Add to Home screen** for an a
 
 Converted links always use `facebook.com` (no `www.`) and keep only the query parameters that identify the content (`v` for `/watch`, `fbid` for `photo.php`); tracking parameters such as `__cft__`, `mibextid` or `rdid` are dropped.
 
-`m.`, `mbasic.`, `web.` and `fb.watch` links are accepted too. Paste several links (one per line) to convert them in one go.
+`m.`, `mbasic.`, `web.` and `fb.watch` links are accepted too. Switch to **Several links** to convert many in one go (one per line).
 
 ## How It Works
 
@@ -97,9 +97,9 @@ On failure: `{ "ok": false, "input": "…", "error": "…" }` with status 400 (n
 ## Usage
 
 1. Open the page.
-2. Paste one or more links into the box (or tap **Paste**).
-3. Press **Convert** (or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>).
-4. Tap **Copy** next to each result.
+2. Tap **Paste**, or paste a link into the box: it converts straight away (or press **Convert**). The app's share text is fine too; the link is picked out of it.
+3. Tap **Share** to send the clean link to another app, or **Copy** to copy it. (Where the browser has no share menu, **Copy** is the main button.)
+4. For several links, switch to **Several links**, paste them one per line and press **Convert** (or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>); **Share all** and **Copy all** take every converted link.
 
 A lookup usually takes a few seconds. If one fails, the result card shows **Open on Facebook**: open the post, copy the link from its date, and paste that back in.
 
