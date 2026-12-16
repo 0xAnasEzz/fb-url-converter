@@ -11,7 +11,7 @@ const CORS = {
   'Access-Control-Allow-Headers': '*',
 };
 const CACHE_SECONDS = 86400;
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v4';
 
 const json = (body, status, extra = {}) => new Response(JSON.stringify(body), {
   status,

@@ -3,7 +3,8 @@
 // Resolution order for links that don't already carry a numeric ID:
 //   share links  → follow Facebook's redirect directly, or read the share page, then convert the target
 //   pfbid posts  → read Facebook's post embed (plugins/post.php) and pick out the numeric post link
-//   reels/videos → read Facebook's video embed (plugins/video.php) to find the owner page
+//   reels → kept as /reel/<id>
+//   videos → read Facebook's video embed (plugins/video.php) to find the owner page
 // Every Facebook page is fetched directly first, then through Jina Reader as a fallback.
 
 const FB = 'https://www.facebook.com'; // for fetching Facebook pages
@@ -78,7 +79,7 @@ export function classify(u) {
   const p0 = (parts[0] || '').toLowerCase();
   if (/^fb\.watch$/i.test(u.hostname)) return { kind: 'share', video: true };
   if (p0 === 'share') return { kind: 'share', video: /^(v|r)$/i.test(parts[1] || '') };
-  if (p0 === 'reel' || p0 === 'reels') return { kind: 'video', id: parts[1] };
+  if (p0 === 'reel' || p0 === 'reels') return { kind: 'video', id: parts[1], reel: true };
   if (p0 === 'watch' && q('v')) return { kind: 'video', id: q('v') };
   const vi = parts.indexOf('videos');
   if (vi >= 0) {
@@ -103,6 +104,7 @@ export function convertLocally(u) {
   const c = classify(u);
   if (c.kind === 'post' && isNum(c.id) && c.page) return postUrl(c.page, c.id);
   if (c.kind === 'photo') return `${OUT}/photo.php?fbid=${c.id}`;
+  if (c.kind === 'video' && c.reel && isNum(c.id)) return `${OUT}/reel/${c.id}`; // reels stay reels
   if (c.kind === 'video' && isNum(c.id) && c.owner) return videoUrl(c.owner, c.id);
   return null;
 }

@@ -146,7 +146,7 @@
     const p0 = (parts[0] || '').toLowerCase();
     if (/^fb\.watch$/i.test(u.hostname)) return { kind: 'share', video: true };
     if (p0 === 'share') return { kind: 'share', video: /^(v|r)$/i.test(parts[1] || '') };
-    if (p0 === 'reel' || p0 === 'reels') return { kind: 'video', id: parts[1] };
+    if (p0 === 'reel' || p0 === 'reels') return { kind: 'video', id: parts[1], reel: true };
     if (p0 === 'watch' && q('v')) return { kind: 'video', id: q('v') };
     const vi = parts.indexOf('videos');
     if (vi >= 0) {
@@ -171,6 +171,7 @@
     const c = classify(u);
     if (c.kind === 'post' && isNum(c.id) && c.page) return postUrl(c.page, c.id);
     if (c.kind === 'photo') return `${OUT}/photo.php?fbid=${c.id}`;
+    if (c.kind === 'video' && c.reel && isNum(c.id)) return `${OUT}/reel/${c.id}`; // reels stay reels
     if (c.kind === 'video' && isNum(c.id) && c.owner) return videoUrl(c.owner, c.id);
     return null;
   }

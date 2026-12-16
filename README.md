@@ -56,8 +56,8 @@ On Android, open it in Chrome and choose **⋮ → Add to Home screen** for an a
 |---|---|---|
 | `pfbid` post | `/facebook/posts/pfbid02EhBtw…` | `/facebook/posts/1754840243354655` |
 | Share link | `/share/<code>/` | `/facebook/posts/<id>` |
-| Video share link | `/share/v/<code>/` | `/facebook/videos/<id>` |
-| Reel | `/reel/1031381833361986` | `/facebook/videos/1031381833361986` when the owner is found, otherwise `/watch/?v=1031381833361986` |
+| Video share link | `/share/v/<code>/` | `/reel/<id>` for reels, otherwise `/<owner>/videos/<id>` |
+| Reel | `/reel/1031381833361986` | `/reel/1031381833361986` (kept as a reel, converted on your device) |
 | `story.php` / `permalink.php` | `/story.php?story_fbid=1754840243354655&id=20531316728` | `/20531316728/posts/1754840243354655` |
 | Already numeric | `/facebook/posts/1754840243354655`, `/facebook/videos/…/1031381833361986` | Normalized, converted on your device |
 
@@ -71,7 +71,8 @@ Converted links always use `facebook.com` (no `www.`) and keep only the query pa
 2. **Anything else** goes to the site's API, `GET /convert?url=…`, on the same Cloudflare Worker that serves the page ([`src/convert.js`](src/convert.js)):
    - **Share links:** the Worker follows Facebook's redirect itself (or reads the share page) to find the real post or video, then converts that.
    - **`pfbid` posts:** it reads Facebook's post embed (`plugins/post.php`) and picks out the numeric post link.
-   - **Reels and videos:** it reads Facebook's video embed (`plugins/video.php`) to find the owner page.
+   - **Reels** stay `/reel/<id>`; a share link that leads to a reel gives the reel link.
+   - **Videos:** it reads Facebook's video embed (`plugins/video.php`) to find the owner page.
 
 The Worker fetches Facebook directly first and falls back to [Jina Reader](https://jina.ai/reader/) (`r.jina.ai`). Only the short answer (about 100 bytes) comes back to your browser, and successful results are cached for a day.
 
