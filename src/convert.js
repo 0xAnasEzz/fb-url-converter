@@ -236,6 +236,15 @@ async function resolve(raw, hops = 0) {
     try {
       const { found, via } = await viaSources(embedVideo(u.href), h => extractVideo(h, c.id));
       return { url: found, how: `Owner found via Facebook video embed (${via}).` };
+    } catch {}
+    // The reel / video page's own canonical link is /<owner>/videos/<title-slug>/<id>/.
+    try {
+      const { found, via } = await viaSources(u.href, h => {
+        const t = findTarget(h, null);
+        const v = t && classify(t);
+        return v && v.kind === 'video' && v.id === c.id && v.owner ? videoUrl(v.owner, v.id) : null;
+      }, NAV_HEADERS);
+      return { url: found, how: `Owner found via the video page (${via}).` };
     } catch (e) {
       if (isNum(c.id)) return { url: videoUrl(null, c.id), how: 'Video ID is numeric; owner page not found, so this is the watch link.' };
       throw e;
