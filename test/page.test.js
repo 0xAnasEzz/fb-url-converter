@@ -189,7 +189,7 @@ describe('one link', () => {
   test('several links in the one-link box switch to Several links', async t => {
     const { page } = await go(t);
     await enter(page, `${REEL} ${STORY}`);
-    await page.locator('#outB li.ok').nth(1).waitFor();
+    await page.locator('#outB .slot.ok').nth(1).waitFor();
     assert.equal(await page.isVisible('#batch'), true);
     assert.equal(await page.isVisible('#one'), false);
     assert.equal(await page.inputValue('#list'), `${REEL}\n${STORY}`);
@@ -400,23 +400,28 @@ describe('several links', () => {
     assert.equal(await page.inputValue('#list'), [REEL, PFBID, SHARE, ...more].join('\n')); // duplicates dropped
     await page.waitForFunction(() => !document.getElementById('goB').disabled);
 
-    assert.deepEqual(await page.locator('#outB li').evaluateAll(lis => lis.map(li => li.className)), ['ok', 'ok', 'bad', 'ok', 'ok', 'ok']);
-    assert.deepEqual((await texts(page, '#outB li .main')).slice(0, 3), ['https://facebook.com/reel/1031381833361986', POST_OUT, 'Share link: redirect: HTTP 400']);
+    assert.deepEqual(await page.locator('#outB .slot').evaluateAll(els => els.map(el => el.className)), ['slot ok', 'slot ok', 'slot bad', 'slot ok', 'slot ok', 'slot ok']);
+    assert.deepEqual((await texts(page, '#outB .slot.ok .url')).slice(0, 2), ['https://facebook.com/reel/1031381833361986', POST_OUT]);
     assert.equal(await text(page, '#bhead'), '5 of 6 converted · 1 failed');
-    assert.equal(await attr(page, '#outB li.bad a', 'href'), SHARE);
+    // A failed card says which link it is about, why it failed, and offers Open on Facebook.
+    assert.equal(await text(page, '#outB .slot.bad .raw-line'), SHARE);
+    assert.match(await text(page, '#outB .slot.bad .card.err'), /Share link: redirect: HTTP 400/);
+    assert.equal(await attr(page, '#outB .slot.bad .card.err a', 'href'), SHARE);
+    assert.equal(await page.locator('#outB [role=alert]').count(), 0); // one live region, not an alert per card
     assert.ok(calls.maxInFlight <= 3, `at most 3 lookups at once (saw ${calls.maxInFlight})`);
     assert.equal(calls.length, 5); // the reel needed none
   });
 
-  test('pending rows show while lookups run', async t => {
+  test('a card that is still looking up says which link it is', async t => {
     const { page } = await go(t, { api: () => ({ ...ok(POST_OUT), delay: 500 }) });
     await pickMode(page);
     await page.fill('#list', PFBID);
     await page.click('#goB');
-    await page.locator('#outB li.pending').waitFor();
-    assert.equal(await text(page, '#outB li.pending .main'), 'Looking it up…');
+    await page.locator('#outB .slot.pending .bar').waitFor();
+    assert.equal(await text(page, '#outB .slot.pending .card b'), 'Looking it up on Facebook…');
+    assert.equal(await text(page, '#outB .slot.pending .raw-line'), PFBID);
     assert.equal(await text(page, '#bhead'), '0 of 1 converted');
-    await page.locator('#outB li.ok').waitFor();
+    await page.locator('#outB .slot.ok').waitFor();
   });
 
   test('text with no Facebook link lists each word as not a Facebook link', async t => {
@@ -424,13 +429,14 @@ describe('several links', () => {
     await pickMode(page);
     await page.fill('#list', 'example.com/a example.com/b');
     await page.click('#goB');
-    await page.locator('#outB li.bad').nth(1).waitFor();
-    assert.deepEqual(await texts(page, '#outB li .main'), ['Not a facebook.com link.', 'Not a facebook.com link.']);
-    assert.equal(await page.locator('#outB li.bad a').count(), 0);
+    await page.locator('#outB .slot.bad').nth(1).waitFor();
+    assert.deepEqual(await texts(page, '#outB .raw-line'), ['example.com/a', 'example.com/b']);
+    for (const t of await texts(page, '#outB .card.err')) assert.match(t, /This isn’t a facebook\.com link\./);
+    assert.equal(await page.locator('#outB .card.err a').count(), 0);
     assert.equal(calls.length, 0);
   });
 
-  test('Copy all, Share all and each row\'s copy button', async t => {
+  test('Copy all, Share all, and each card\'s Share and Copy', async t => {
     const { page } = await go(t, { share: 'ok', api: () => fail('nope') });
     await pickMode(page);
     await page.fill('#list', `${REEL}\n${STORY}\n${PFBID}`);
@@ -442,8 +448,11 @@ describe('several links', () => {
     assert.equal(await text(page, '[data-copyall]'), 'Copied');
     await page.click('[data-shareall]');
     assert.deepEqual(await page.evaluate(() => window.__shared), [{ text: want }]);
-    await page.click('#outB li.ok >> nth=1 >> .mini');
+    await page.click('#outB .slot.ok >> nth=1 >> .acts [data-copy]');
     assert.equal(await clipboard(page), 'https://facebook.com/20531316728/posts/1754840243354655');
+    assert.equal(await text(page, '#outB .slot.ok >> nth=1 >> .acts [data-copy]'), 'Copied');
+    await page.click('#outB .slot.ok >> nth=0 >> [data-share]');
+    assert.deepEqual(await page.evaluate(() => window.__shared.at(-1)), { url: 'https://facebook.com/reel/1031381833361986' });
   });
 
   test('without a share menu there is no Share all', async t => {
@@ -451,8 +460,9 @@ describe('several links', () => {
     await pickMode(page);
     await page.fill('#list', REEL);
     await page.click('#goB');
-    await page.locator('#outB li.ok').waitFor();
+    await page.locator('#outB .slot.ok').waitFor();
     assert.equal(await page.locator('[data-shareall]').count(), 0);
+    assert.equal(await page.locator('#outB [data-share]').count(), 0);
   });
 
   test('Ctrl+Enter converts', async t => {
@@ -460,7 +470,7 @@ describe('several links', () => {
     await pickMode(page);
     await page.fill('#list', REEL);
     await page.press('#list', 'Control+Enter');
-    await page.locator('#outB li.ok').waitFor();
+    await page.locator('#outB .slot.ok').waitFor();
   });
 
   test('Paste adds the clipboard\'s links to the list without converting', async t => {
@@ -472,7 +482,55 @@ describe('several links', () => {
     await page.waitForFunction(() => document.getElementById('list').value.split('\n').length === 3);
     assert.equal(await page.inputValue('#list'), `${STORY}\n${REEL}\n${PFBID}`);
     assert.equal(await text(page, '#goB'), 'Convert 3 links');
-    assert.equal(await page.locator('#outB li').count(), 0);
+    assert.equal(await page.locator('#outB .slot').count(), 0);
+  });
+
+  test('each result is the same card as in One link', async t => {
+    const { page } = await go(t, { share: 'ok' });
+    await enter(page, STORY);
+    await result(page);
+    const one = await page.locator('#out1 .card').evaluate(el => el.outerHTML);
+    await pickMode(page);
+    await page.fill('#list', `${STORY}\n${REEL}`);
+    await page.click('#goB');
+    await page.locator('#outB .slot.ok').nth(1).waitFor();
+    assert.equal(await page.locator('#outB .slot >> nth=0 >> .card').evaluate(el => el.outerHTML), one);
+  });
+
+  test('the X clears the box and the results', async t => {
+    const { page } = await go(t);
+    await pickMode(page);
+    assert.equal(await page.isVisible('#clearB'), false);
+    await page.fill('#list', `${REEL}\n${STORY}`);
+    assert.equal(await page.isVisible('#clearB'), true);
+    await page.click('#goB');
+    await page.locator('#outB .slot.ok').nth(1).waitFor();
+    await page.click('#clearB');
+    assert.equal(await page.inputValue('#list'), '');
+    assert.equal(await page.isVisible('#clearB'), false);
+    assert.equal(await text(page, '#goB'), 'Convert');
+    assert.equal(await page.locator('#outB > *').count(), 0);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'list');
+  });
+
+  test('the X drops lookups still running', async t => {
+    const { page } = await go(t, { api: () => ({ ...ok(POST_OUT), delay: 400 }) });
+    await pickMode(page);
+    await page.fill('#list', PFBID);
+    await page.click('#goB');
+    await page.locator('#outB .slot.pending').waitFor();
+    await page.click('#clearB');
+    assert.equal(await page.isDisabled('#goB'), false);
+    await sleep(700); // the lookup answers after being dropped
+    assert.equal(await page.locator('#outB > *').count(), 0);
+  });
+
+  test('Paste shows the X', async t => {
+    const { page } = await go(t);
+    await pickMode(page);
+    await setClipboard(page, REEL);
+    await page.click('#pasteB');
+    await page.waitForFunction(() => !document.getElementById('clearB').hidden);
   });
 
   test('an empty list does nothing but focus it', async t => {

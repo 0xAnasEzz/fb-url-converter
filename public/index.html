@@ -138,30 +138,19 @@
   .bar { position: relative; height: 5px; overflow: hidden; border-radius: 99px; background: var(--chip); }
   .bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; border-radius: 99px; background: var(--accent); animation: slide 1.2s ease-in-out infinite; }
   @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-  .spin { animation: spin 1s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) {
-    .bar::after, .spin, .knob.bump i { animation: none; }
+    .bar::after, .knob.bump i { animation: none; }
     .bar::after { width: 45%; }
     .knob, .themes button, .themes button svg { transition: none; }
   }
 
-  /* Several links */
-  .list { gap: 0; padding: 0; overflow: hidden; }
-  .list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 10px 10px 16px; font-size: 14px; font-weight: 600; }
-  .list ul { margin: 0; padding: 0; list-style: none; }
-  .list li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 10px 10px 16px; border-top: 1px solid var(--border); }
-  .list .ico { display: flex; margin-top: 2px; }
-  .list .ico svg { width: 18px; height: 18px; }
-  .list .ok .ico { color: var(--ok); }
-  .list .bad .ico { color: var(--err); }
-  .list .pending .ico { color: var(--muted); }
-  .list .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .list .main { font-family: var(--mono); font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
-  .list .pending .main { font-family: var(--sans); font-weight: 500; color: var(--muted); }
-  .list .bad .main { font-family: var(--sans); color: var(--err); }
-  .list .from { font-size: 12px; color: var(--muted); word-break: break-all; }
-  .list .from a { color: inherit; font-weight: 600; }
+  /* Several links: the same cards as One link, one per link, under a summary with Share all / Copy all. */
+  .area { position: relative; display: flex; }
+  .area textarea { flex: 1; min-width: 0; padding-right: 50px; }
+  .area .ghost { position: absolute; top: 6px; right: 6px; }
+  #outB, .cards { display: flex; flex-direction: column; gap: 10px; }
+  .batch-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 600; }
+  .raw-line { font-family: var(--mono); font-size: 13px; color: var(--muted); word-break: break-all; }
 
   footer { padding-top: 12px; border-top: 1px solid var(--border); font-size: 12.5px; color: var(--muted); }
 
@@ -217,7 +206,10 @@
     <div class="pane" id="batch" hidden>
       <form id="batchForm" novalidate>
         <label class="vh" for="list">Facebook links, one per line</label>
-        <textarea id="list" rows="4" placeholder="https://www.facebook.com/share/…&#10;https://www.facebook.com/reel/…" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+        <div class="area">
+          <textarea id="list" rows="4" placeholder="https://www.facebook.com/share/…&#10;https://www.facebook.com/reel/…" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+          <button class="ghost" id="clearB" type="button" aria-label="Clear the links" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        </div>
         <div class="row">
           <button class="btn primary big grow" id="goB" type="submit">Convert</button>
           <button class="btn big" id="pasteB" type="button">Paste</button>
@@ -311,7 +303,6 @@ import { FB, tidyUrl, parseFb, classify, convertLocally, embedPost, embedVideo }
     share: svg('<path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>'),
     open: svg('<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'),
     alert: svg('<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>'),
-    pending: svg('<path d="M21 12a9 9 0 1 1-6.2-8.56"/>').replace('<svg', '<svg class="spin"'),
   };
 
   // ---------- Copy and share ----------
@@ -372,8 +363,11 @@ import { FB, tidyUrl, parseFb, classify, convertLocally, embedPost, embedVideo }
   // (a disabled button would also stop Enter from submitting the box).
   function busy(on) { go.textContent = on ? 'Converting…' : 'Convert'; go.setAttribute('aria-busy', String(on)); }
 
-  function workingCard() {
-    return `<section class="card"><b>Looking it up on Facebook…</b><div class="bar"></div>
+  // Several links passes `raw`, so cards that don't show the converted link still say which link they are.
+  const rawLine = raw => raw ? `<div class="raw-line">${esc(raw)}</div>` : '';
+
+  function workingCard(raw) {
+    return `<section class="card"><b>Looking it up on Facebook…</b>${rawLine(raw)}<div class="bar"></div>
       <div class="note">Links without a numeric ID need a lookup. It usually takes a few seconds.</div></section>`;
   }
 
@@ -399,9 +393,9 @@ import { FB, tidyUrl, parseFb, classify, convertLocally, embedPost, embedVideo }
     </section>`;
   }
 
-  function errCard(msg, u) {
-    return `<section class="card err" role="alert">
-      <div class="err-title">${I.alert}Couldn’t convert this link</div>
+  function errCard(msg, u, raw) {
+    return `<section class="card err"${raw ? '' : ' role="alert"'}>
+      <div class="err-title">${I.alert}Couldn’t convert this link</div>${rawLine(raw)}
       <div>${esc(msg)}</div>
       ${u ? `<div class="note">Open the post, tap its date (or the video title), copy that link and paste it here. Private posts and closed groups can’t be converted.</div>
       <a class="btn" href="${esc(openUrl(u))}" target="_blank" rel="noopener noreferrer">${I.open}<span>Open on Facebook</span></a>` : ''}
@@ -468,18 +462,17 @@ import { FB, tidyUrl, parseFb, classify, convertLocally, embedPost, embedVideo }
   const list = $('list'), outB = $('outB'), goB = $('goB');
   let batchId = 0, items = [];
 
+  // Keeps the Convert label's count and the clear button in step with the box.
   function syncCount() {
     const n = extractLinks(list.value).length;
     goB.textContent = n > 1 ? `Convert ${n} links` : 'Convert';
+    $('clearB').hidden = !list.value;
   }
 
-  function row(it, i) {
-    const cls = it.state;
-    const ico = cls === 'ok' ? I.check : cls === 'bad' ? I.alert : I.pending;
-    const main = cls === 'ok' ? brk(it.url) :cls === 'bad' ? esc(it.error) : 'Looking it up…';
-    const open = cls === 'bad' && it.u ? ` · <a href="${esc(openUrl(it.u))}" target="_blank" rel="noopener noreferrer">Open on Facebook</a>` : '';
-    const btn = cls === 'ok' ? `<button class="mini" type="button" data-copy="${esc(it.url)}" aria-label="Copy converted link" title="Copy converted link">${I.copy}</button>` : '';
-    return `<li class="${cls}" data-i="${i}"><span class="ico">${ico}</span><div class="txt"><div class="main">${main}</div><div class="from">${esc(it.raw)}${open}</div></div>${btn}</li>`;
+  // Each link gets the same card as One link.
+  function slot(it, i) {
+    const card = it.state === 'ok' ? okCard(it.raw, it.u, it.r) : it.state === 'bad' ? errCard(it.error, it.u, it.raw) : workingCard(it.raw);
+    return `<div class="slot ${it.state}" data-i="${i}">${card}</div>`;
   }
 
   function headText() {
@@ -489,14 +482,13 @@ import { FB, tidyUrl, parseFb, classify, convertLocally, embedPost, embedVideo }
 
   function renderBatch() {
     const shareAll = canShare ? `<button class="btn sm primary" type="button" data-shareall>${I.share}<span>Share all</span></button>` : '';
-    outB.innerHTML = `<section class="card list">
-      <div class="list-head"><span id="bhead">${headText()}</span><div class="row">${shareAll}<button class="btn sm" type="button" data-copyall>${I.copy}<span>Copy all</span></button></div></div>
-      <ul>${items.map(row).join('')}</ul></section>`;
+    outB.innerHTML = `<div class="batch-head"><span id="bhead">${headText()}</span><div class="row">${shareAll}<button class="btn sm" type="button" data-copyall>${I.copy}<span>Copy all</span></button></div></div>
+      <div class="cards">${items.map(slot).join('')}</div>`;
   }
 
   function updateRow(i) {
-    const li = outB.querySelector(`li[data-i="${i}"]`);
-    if (li) li.outerHTML = row(items[i], i);
+    const el = outB.querySelector(`.slot[data-i="${i}"]`);
+    if (el) el.outerHTML = slot(items[i], i);
     const h = $('bhead');
     if (h) h.textContent = headText();
   }
@@ -512,10 +504,10 @@ import { FB, tidyUrl, parseFb, classify, convertLocally, embedPost, embedVideo }
       while (next < items.length && id === batchId) {
         const i = next++, it = items[i];
         const u = parseFb(it.raw);
-        if (!u) Object.assign(it, { state: 'bad', error: 'Not a facebook.com link.' });
+        if (!u) Object.assign(it, { state: 'bad', error: 'This isn’t a facebook.com link.' });
         else {
           it.u = u;
-          try { Object.assign(it, { state: 'ok', url: (await convert(u)).url }); }
+          try { const r = await convert(u); Object.assign(it, { state: 'ok', r, url: r.url }); }
           catch (e) { Object.assign(it, { state: 'bad', error: e.message }); }
         }
         if (id === batchId) updateRow(i);
@@ -534,6 +526,8 @@ import { FB, tidyUrl, parseFb, classify, convertLocally, embedPost, embedVideo }
     convertBatch(links);
   };
   list.addEventListener('input', syncCount);
+  // Like One link's X: empties the box, drops the results and any lookups still running.
+  $('clearB').onclick = () => { batchId++; items = []; list.value = ''; syncCount(); outB.innerHTML = ''; goB.disabled = false; list.focus(); };
   list.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('batchForm').requestSubmit(); });
   $('pasteB').onclick = async () => {
     let t = '';
