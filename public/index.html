@@ -240,7 +240,8 @@ import { FB, tidyUrl, parseFb, classify, convertLocally, embedPost, embedVideo }
 
   // Conversion runs on this site's Cloudflare Worker (GET /convert?url=…, see src/convert.js).
   // Links that already carry a numeric ID are converted here instantly, without a request.
-  const API = 'https://fb-url-converter.anasd.workers.dev/convert';
+  // Under `npm run dev` (wrangler dev, port 8787) the page talks to the local Worker instead.
+  const API = (location.port === '8787' ? '' : 'https://fb-url-converter.anasd.workers.dev') + '/convert';
   const TIMEOUT_MS = 60000;
 
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

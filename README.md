@@ -145,6 +145,11 @@ Build logs are under the Worker's **Deployments** tab; live request logs under *
 
 **From your computer instead:** with Node.js installed, run `npx wrangler login`, then `npx wrangler deploy` in the repo root.
 
+**Local development:** with Node.js installed, run `npm install` once, then:
+
+- `npm test` checks the offline conversion rules (`test/`), with no network needed.
+- `npm run dev` serves the page and `/convert` together at `http://127.0.0.1:8787`, the same way Cloudflare runs them. The page there uses the local Worker. Lookups still go to Facebook for real.
+
 **Running your own copy:** after deploying, change `API` near the top of the script in `public/index.html` to your Worker's `/convert` address.
 
 **Without Cloudflare:** the `public/` folder (`index.html` and `convert-core.js`) works on any static host; it then calls this site's `/convert`. It doesn't work opened straight from disk, because browsers don't load JavaScript modules from `file://` pages.
