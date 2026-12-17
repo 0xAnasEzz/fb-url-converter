@@ -25,7 +25,8 @@ export function serve(port = 0) {
   });
 }
 
-export const launch = () => chromium.launch({ channel: 'msedge' });
+// BROWSER_CHANNEL picks another installed browser, such as chrome.
+export const launch = () => chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'msedge' });
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // Fake /convert answers.

@@ -8,6 +8,7 @@
   <strong>Turn modern Facebook links into their legacy, numeric form</strong>
   <br>
   <a href="https://fb-url-converter.anasd.workers.dev"><img src="https://img.shields.io/badge/Live-Cloudflare%20Workers-F38020.svg?logo=cloudflare&logoColor=white" alt="Live on Cloudflare Workers"></a>
+  <a href="https://github.com/0xAnasEzz/fb-url-converter/actions/workflows/test-and-release.yml"><img src="https://github.com/0xAnasEzz/fb-url-converter/actions/workflows/test-and-release.yml/badge.svg?branch=master" alt="Tests"></a>
   <a href="public/index.html"><img src="https://img.shields.io/badge/Stack-Plain%20HTML%20%2B%20JS-E34F26.svg?logo=html5&logoColor=white" alt="Plain HTML + JS"></a>
   <a href="#requirements"><img src="https://img.shields.io/badge/Platform-Windows%20%7C%20Android%20%7C%20any%20browser-blue.svg" alt="Platform"></a>
 </p>
@@ -122,7 +123,13 @@ The Worker only ever fetches facebook.com pages (and Jina Reader as a fallback),
 
 ## Deploying
 
-Cloudflare Workers Builds deploys the Worker from this repo on every push to `master`.
+Pushing to `master` runs every test on GitHub Actions ([`.github/workflows/test-and-release.yml`](.github/workflows/test-and-release.yml)). When they all pass, the workflow moves the `live` branch to that commit, and Cloudflare Workers Builds deploys `live`. A commit with a failing test never goes live: the site stays on the last commit that passed.
+
+- **What's live:** the `live` branch on GitHub, and the Worker's **Deployments** tab on Cloudflare.
+- **Deploy again:** run the workflow from the **Actions** tab (**Run workflow** on `master`).
+- **Roll back:** move `live` to an older commit, with `git push --force origin <commit>:live`. The next push to `master` that passes the tests moves it forward again.
+
+To set it up from scratch:
 
 1. Sign in at [dash.cloudflare.com](https://dash.cloudflare.com) (the free plan is enough).
 2. Go to **Workers & Pages** → **Create** → **Import a repository** (on older dashboards: **Create** → **Workers** tab → **Connect to Git**).
@@ -132,18 +139,18 @@ Cloudflare Workers Builds deploys the Worker from this repo on every push to `ma
    | Setting | Value |
    |---|---|
    | Project / Worker name | `fb-url-converter` (must match `name` in `wrangler.jsonc`) |
-   | Production branch | `master` |
+   | Production branch | `live` (the workflow creates it on its first release) |
    | Root directory / Path | *(leave empty: the repo root)* |
    | Build command | *(leave empty)* |
    | Deploy command | `npx wrangler deploy` |
 
-5. Click **Save and Deploy**. The first build takes about a minute.
+5. Click **Save and Deploy**. The first build takes about a minute. Leave **Preview builds** off: they would build every push to `master` too.
 6. Open `https://fb-url-converter.<subdomain>.workers.dev` for the page, and check the API: `…/convert?url=https://example.com` should answer `{"ok":false,…,"error":"Not a facebook.com URL."}`.
    A brand-new `workers.dev` subdomain can reject HTTPS (`SSL_ERROR_NO_CYPHER_OVERLAP`) for a few minutes until its certificate is issued.
 
 Build logs are under the Worker's **Deployments** tab; live request logs under **Observability**.
 
-**From your computer instead:** with Node.js installed, run `npx wrangler login`, then `npx wrangler deploy` in the repo root.
+**From your computer instead:** with Node.js installed, run `npx wrangler login`, then `npx wrangler deploy` in the repo root. This skips the tests.
 
 **Local development:** with Node.js installed, run `npm install` once, then:
 
@@ -151,7 +158,7 @@ Build logs are under the Worker's **Deployments** tab; live request logs under *
   - `test/convert-core.test.js`: the shared rules for links that need no lookup;
   - `test/convert.test.js`: the Worker's lookups (share-link redirects and pages, embeds, Jina fallback, videos, errors);
   - `test/worker.test.js`: the API (routes, CORS, status codes, the one-day cache);
-  - `test/page.test.js`: every feature of the page, driven in headless Microsoft Edge through `playwright-core` (no browser download; needs Edge installed).
+  - `test/page.test.js`: every feature of the page, driven in headless Microsoft Edge through `playwright-core` (no browser download; needs Edge installed, or set `BROWSER_CHANNEL=chrome` to use Chrome).
 - `npm run test:fast` skips the browser tests (under a second).
 - `npm run dev` serves the page and `/convert` together at `http://127.0.0.1:8787`, the same way Cloudflare runs them. The page there uses the local Worker. Lookups still go to Facebook for real.
 

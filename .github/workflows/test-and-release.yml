@@ -1,0 +1,56 @@
+# Every push and pull request runs the tests. When a push to master passes them,
+# the `live` branch is moved to that commit, and Cloudflare Workers Builds deploys
+# `live`, not master. A commit with a failing test therefore never goes live.
+name: Test and release
+
+on:
+  push:
+    branches-ignore: [live]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      # The page tests drive the Microsoft Edge that GitHub's Ubuntu runners come with.
+      - run: npm test
+
+  release:
+    name: Release to Cloudflare
+    needs: test
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Move live to this commit
+        run: |
+          git fetch -q origin
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+            echo "This commit is no longer on master; nothing to release." | tee -a "$GITHUB_STEP_SUMMARY"
+          elif git rev-parse -q --verify origin/live >/dev/null && git merge-base --is-ancestor "$GITHUB_SHA" origin/live; then
+            echo "live already includes ${GITHUB_SHA::7}; nothing to release." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            # Forced only so a rewritten master still releases; the checks above stop a rollback.
+            git push --force origin "$GITHUB_SHA:refs/heads/live"
+            echo "live is now ${GITHUB_SHA::7}; Cloudflare is deploying it." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
