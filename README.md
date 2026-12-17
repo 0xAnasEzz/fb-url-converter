@@ -147,7 +147,12 @@ Build logs are under the Worker's **Deployments** tab; live request logs under *
 
 **Local development:** with Node.js installed, run `npm install` once, then:
 
-- `npm test` checks the offline conversion rules (`test/`), with no network needed.
+- `npm test` runs every test, offline (Facebook, Jina and `/convert` are faked):
+  - `test/convert-core.test.js`: the shared rules for links that need no lookup;
+  - `test/convert.test.js`: the Worker's lookups (share-link redirects and pages, embeds, Jina fallback, videos, errors);
+  - `test/worker.test.js`: the API (routes, CORS, status codes, the one-day cache);
+  - `test/page.test.js`: every feature of the page, driven in headless Microsoft Edge through `playwright-core` (no browser download; needs Edge installed).
+- `npm run test:fast` skips the browser tests (under a second).
 - `npm run dev` serves the page and `/convert` together at `http://127.0.0.1:8787`, the same way Cloudflare runs them. The page there uses the local Worker. Lookups still go to Facebook for real.
 
 **Running your own copy:** after deploying, change `API` near the top of the script in `public/index.html` to your Worker's `/convert` address.

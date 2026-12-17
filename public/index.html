@@ -359,7 +359,9 @@ import { FB, tidyUrl, parseFb, classify, convertLocally, embedPost, embedVideo }
       EXAMPLES.map(([label, url]) => `<button type="button" data-example="${esc(url)}">${esc(label)}</button>`).join('') + '</div>';
   };
 
-  function busy(on) { go.disabled = on; go.textContent = on ? 'Converting…' : 'Convert'; }
+  // The button stays usable while a lookup runs: a new link replaces the pending one
+  // (a disabled button would also stop Enter from submitting the box).
+  function busy(on) { go.textContent = on ? 'Converting…' : 'Convert'; go.setAttribute('aria-busy', String(on)); }
 
   function workingCard() {
     return `<section class="card"><b>Looking it up on Facebook…</b><div class="bar"></div>

@@ -4,10 +4,12 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "test": "node --test",
+    "test": "node --test \"test/*.test.js\"",
+    "test:fast": "node --test test/convert-core.test.js test/convert.test.js test/worker.test.js",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {
+    "playwright-core": "^1.66.0",
     "wrangler": "^4.175.0"
   }
 }
