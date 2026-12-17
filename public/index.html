@@ -96,6 +96,7 @@
   .btn:disabled { opacity: .65; cursor: progress; }
   .btn.done { color: var(--ok); border-color: var(--ok); }
   .btn.primary.done { color: var(--on-accent); }
+  .btn.failed { background: var(--err-soft); border-color: var(--err); color: var(--err); }
   .row { display: flex; flex-wrap: wrap; gap: 8px; }
   .row .grow { flex: 1 1 180px; }
 
@@ -327,21 +328,29 @@ import { FB, tidyUrl, parseFb, classify, convertLocally, embedPost, embedVideo }
     }
   }
 
-  // Show "Copied" on the button for a moment.
-  function flash(b, label) {
+  // Show "Copied" (or a failure) on the button for a moment.
+  function flash(b, label, failed = false) {
     if (b._html == null) b._html = b.innerHTML;
-    b.innerHTML = I.check + (b.querySelector('span') || b.classList.contains('btn') ? `<span>${label}</span>` : '');
-    b.classList.add('done');
+    b.innerHTML = (failed ? I.alert : I.check) + (b.querySelector('span') || b.classList.contains('btn') ? `<span>${label}</span>` : '');
+    b.classList.add(failed ? 'failed' : 'done');
     clearTimeout(b._t);
-    b._t = setTimeout(() => { b.innerHTML = b._html; b._html = null; b.classList.remove('done'); }, 1500);
+    b._t = setTimeout(() => { b.innerHTML = b._html; b._html = null; b.classList.remove('done', 'failed'); }, 1500);
     say(label);
   }
 
   async function copy(text, b) { await writeClipboard(text); flash(b, 'Copied'); }
 
+  // Opens the system share menu. Clicks while it is open are ignored (browsers refuse a
+  // second share until the first one ends). Cancelling is silent; a real failure says so
+  // on the button, without copying anything in its place.
+  let sharing = false;
   async function share(data, b) {
+    if (sharing) return;
+    sharing = true;
     try { await navigator.share(data); }
-    catch (e) { if (e.name !== 'AbortError') copy(data.url || data.text, b); }
+    catch (e) {
+      if (e.name !== 'AbortError' && e.name !== 'InvalidStateError') { b.title = `Couldn’t share: ${e.message || e.name}`; flash(b, 'Couldn’t share', true); }
+    } finally { sharing = false; }
   }
 
   // ---------- One link ----------

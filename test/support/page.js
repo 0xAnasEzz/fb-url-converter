@@ -35,7 +35,8 @@ export const fail = (error, status = 502) => ({ status, body: { ok: false, error
 /**
  * Opens the page in a fresh browser profile.
  *   api(input)   → { status?, body, delay? } or 'abort' (network failure); default: a 502
- *   share        → 'ok' | 'abort' (user cancels) | 'fail' | false (browser has no share menu)
+ *   share        → 'ok' | 'slow' (menu stays open 400 ms) | 'abort' (user cancels) | 'busy' (an earlier
+ *                  share is still open) | 'fail' (refused) | false (browser has no share menu)
  * Returns { page, calls } where calls lists the links sent to /convert, and fails the test
  * if the page logs a script error.
  */
@@ -50,8 +51,11 @@ export async function open(t, browser, base, { path = '/', api = () => fail('une
     Object.defineProperty(Navigator.prototype, 'share', {
       configurable: true,
       value: async data => {
+        window.__shareCalls = (window.__shareCalls || 0) + 1;
         if (mode === 'abort') throw new DOMException('Share canceled', 'AbortError');
         if (mode === 'fail') throw new DOMException('Not allowed', 'NotAllowedError');
+        if (mode === 'busy') throw new DOMException('An earlier share has not yet completed.', 'InvalidStateError');
+        if (mode === 'slow') await new Promise(r => setTimeout(r, 400)); // the menu stays open a while
         window.__shared.push(data);
       },
     });

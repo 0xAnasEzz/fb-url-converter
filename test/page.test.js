@@ -299,8 +299,35 @@ describe('share, copy and open', () => {
     assert.equal(await text(page, '#out1 .acts [data-copy]'), 'Copy');
   });
 
-  test('cancelling the share menu does nothing; a share that fails copies instead', async t => {
-    for (const [mode, label] of [['abort', 'Share'], ['fail', 'Copied']]) {
+  test('Share keeps sharing on every click, never copying in its place', async t => {
+    const { page } = await go(t, { share: 'ok' });
+    await enter(page, STORY);
+    await result(page);
+    await setClipboard(page, 'before');
+    for (let i = 0; i < 3; i++) { await page.click('#out1 [data-share]'); await sleep(50); }
+    assert.equal(await page.evaluate(() => window.__shared.length), 3);
+    assert.equal(await text(page, '#out1 [data-share]'), 'Share');
+    assert.equal(await clipboard(page), 'before');
+  });
+
+  test('clicks while the share menu is open are ignored', async t => {
+    const { page } = await go(t, { share: 'slow' });
+    await enter(page, STORY);
+    await result(page);
+    await setClipboard(page, 'before');
+    await page.click('#out1 [data-share]');
+    await page.click('#out1 [data-share]');
+    await sleep(500);
+    assert.equal(await page.evaluate(() => window.__shareCalls), 1);
+    await page.click('#out1 [data-share]'); // once it closed, Share works again
+    await sleep(500);
+    assert.equal(await page.evaluate(() => window.__shared.length), 2);
+    assert.equal(await text(page, '#out1 [data-share]'), 'Share');
+    assert.equal(await clipboard(page), 'before');
+  });
+
+  test('cancelling, or a share still open elsewhere, changes nothing; a refused share says so', async t => {
+    for (const [mode, label] of [['abort', 'Share'], ['busy', 'Share'], ['fail', 'Couldn’t share']]) {
       const { page } = await go(t, { share: mode });
       await enter(page, STORY);
       await result(page);
@@ -308,7 +335,12 @@ describe('share, copy and open', () => {
       await page.click('#out1 [data-share]');
       await sleep(100);
       assert.equal(await text(page, '#out1 [data-share]'), label, mode);
-      assert.equal(await clipboard(page), mode === 'fail' ? 'https://facebook.com/20531316728/posts/1754840243354655' : 'before');
+      assert.equal(await clipboard(page), 'before', mode); // nothing copied in its place
+      if (mode === 'fail') {
+        assert.match(await attr(page, '#out1 [data-share]', 'title'), /Couldn’t share: Not allowed/);
+        await sleep(1600);
+        assert.equal(await text(page, '#out1 [data-share]'), 'Share');
+      }
     }
   });
 
