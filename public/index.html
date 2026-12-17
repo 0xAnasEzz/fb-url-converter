@@ -393,11 +393,14 @@ import { FB, tidyUrl, parseFb, classify, convertLocally, embedPost, embedVideo }
     </section>`;
   }
 
+  const TIP = 'Open the post, tap its date (or the video title), copy that link and paste it here. Private posts and closed groups can’t be converted.';
+
+  // Several links (`raw` given) shows the tip once above its cards instead of in each one.
   function errCard(msg, u, raw) {
     return `<section class="card err"${raw ? '' : ' role="alert"'}>
       <div class="err-title">${I.alert}Couldn’t convert this link</div>${rawLine(raw)}
       <div>${esc(msg)}</div>
-      ${u ? `<div class="note">Open the post, tap its date (or the video title), copy that link and paste it here. Private posts and closed groups can’t be converted.</div>
+      ${u ? `${raw ? '' : `<div class="note">${TIP}</div>`}
       <a class="btn" href="${esc(openUrl(u))}" target="_blank" rel="noopener noreferrer">${I.open}<span>Open on Facebook</span></a>` : ''}
     </section>`;
   }
@@ -483,6 +486,7 @@ import { FB, tidyUrl, parseFb, classify, convertLocally, embedPost, embedVideo }
   function renderBatch() {
     const shareAll = canShare ? `<button class="btn sm primary" type="button" data-shareall>${I.share}<span>Share all</span></button>` : '';
     outB.innerHTML = `<div class="batch-head"><span id="bhead">${headText()}</span><div class="row">${shareAll}<button class="btn sm" type="button" data-copyall>${I.copy}<span>Copy all</span></button></div></div>
+      <div class="note" id="btip"${showTip() ? '' : ' hidden'}><b>For links that failed:</b> ${TIP}</div>
       <div class="cards">${items.map(slot).join('')}</div>`;
   }
 
@@ -491,7 +495,12 @@ import { FB, tidyUrl, parseFb, classify, convertLocally, embedPost, embedVideo }
     if (el) el.outerHTML = slot(items[i], i);
     const h = $('bhead');
     if (h) h.textContent = headText();
+    const tip = $('btip');
+    if (tip) tip.hidden = !showTip();
   }
+
+  // The tip helps only with Facebook links that failed, not with other links.
+  const showTip = () => items.some(it => it.state === 'bad' && it.u);
 
   async function convertBatch(lines) {
     const id = ++batchId;

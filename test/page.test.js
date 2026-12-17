@@ -408,6 +408,10 @@ describe('several links', () => {
     assert.match(await text(page, '#outB .slot.bad .card.err'), /Share link: redirect: HTTP 400/);
     assert.equal(await attr(page, '#outB .slot.bad .card.err a', 'href'), SHARE);
     assert.equal(await page.locator('#outB [role=alert]').count(), 0); // one live region, not an alert per card
+    // The tip shows once, above the cards, rather than in each failed card.
+    assert.equal(await page.isVisible('#btip'), true);
+    assert.match(await text(page, '#btip'), /tap its date/);
+    assert.equal(await page.locator('#outB .card .note').count(), 0);
     assert.ok(calls.maxInFlight <= 3, `at most 3 lookups at once (saw ${calls.maxInFlight})`);
     assert.equal(calls.length, 5); // the reel needed none
   });
@@ -418,6 +422,7 @@ describe('several links', () => {
     await page.fill('#list', PFBID);
     await page.click('#goB');
     await page.locator('#outB .slot.pending .bar').waitFor();
+    assert.equal(await page.isVisible('#btip'), false); // no failures, no tip
     assert.equal(await text(page, '#outB .slot.pending .card b'), 'Looking it up on Facebook…');
     assert.equal(await text(page, '#outB .slot.pending .raw-line'), PFBID);
     assert.equal(await text(page, '#bhead'), '0 of 1 converted');
@@ -433,6 +438,7 @@ describe('several links', () => {
     assert.deepEqual(await texts(page, '#outB .raw-line'), ['example.com/a', 'example.com/b']);
     for (const t of await texts(page, '#outB .card.err')) assert.match(t, /This isn’t a facebook\.com link\./);
     assert.equal(await page.locator('#outB .card.err a').count(), 0);
+    assert.equal(await page.isVisible('#btip'), false); // the tip is no help for links that aren't Facebook's
     assert.equal(calls.length, 0);
   });
 
